@@ -20,6 +20,17 @@ UPDATE bills SET due_next_month = 1 WHERE name IN ('BDO JCB CC', 'BDO Unionpay C
 UPDATE bills SET archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
 WHERE name IN ('BPI Investment', 'BPI Wealth Builder', 'GCash funds') AND archived_at IS NULL;
 
+-- The household starts afresh in January 2027 and keeps October to December 2026 as history.
+-- September was only ever a trial, so it goes whole. The audit trail outlives it, so its events
+-- only let go of it.
+UPDATE events SET payable_id = NULL
+WHERE payable_id IN (SELECT payables.id FROM payables JOIN cycles ON cycles.id = payables.cycle_id
+                     WHERE cycles.month = '2026-09');
+UPDATE events SET cycle_id = NULL WHERE cycle_id IN (SELECT id FROM cycles WHERE month = '2026-09');
+DELETE FROM transfers WHERE cycle_id IN (SELECT id FROM cycles WHERE month = '2026-09');
+DELETE FROM payables  WHERE cycle_id IN (SELECT id FROM cycles WHERE month = '2026-09');
+DELETE FROM cycles WHERE month = '2026-09';
+
 -- Payables nobody ever entered an amount for: every one of the archived three, and the
 -- utilities' from before 2027. One with an amount, or Paid, is history and is kept.
 CREATE TEMP TABLE unwanted_payables AS
@@ -32,30 +43,32 @@ WHERE payables.status <> 'paid' AND payables.amount_cents IS NULL
   AND (bills.name IN ('BPI Investment', 'BPI Wealth Builder', 'GCash funds')
        OR (sections.name = 'Utilities' AND cycles.month < '2027-01'));
 
--- The audit trail outlives the Payable, so its events only let go of it.
 UPDATE events SET payable_id = NULL WHERE payable_id IN (SELECT id FROM unwanted_payables);
 DELETE FROM payables WHERE id IN (SELECT id FROM unwanted_payables);
 DROP TABLE unwanted_payables;
 
--- The November 2026 home loan was paid but never ticked off. Nobody recorded who or when, so
--- paid_by and paid_at stay NULL: 0 would claim nothing was due. The event goes in first,
--- while the Payable still reads as it did, in the shape of tracker.PayableState for Undo.
-INSERT INTO events (occurred_at, actor_telegram_id, actor_name, action,
-                    cycle_id, bill_id, payable_id, before_json, after_json)
-SELECT CURRENT_TIMESTAMP, 0, 'system', 'payable.mark_paid',
-       payables.cycle_id, payables.bill_id, payables.id,
-       json_object('amount_cents', amount_cents, 'status', status,  'paid_by', NULL, 'paid_at', NULL),
-       json_object('amount_cents', amount_cents, 'status', 'paid', 'paid_by', NULL, 'paid_at', NULL)
+-- The November 2026 home loan and December's Batelec were paid but never ticked off. Nobody
+-- recorded who or when, so paid_by and paid_at stay NULL: 0 would claim nothing was due.
+CREATE TEMP TABLE unticked_payables AS
+SELECT payables.id
 FROM payables
 JOIN bills  ON bills.id = payables.bill_id
 JOIN cycles ON cycles.id = payables.cycle_id
-WHERE bills.name = 'BDO Home Loan' AND cycles.month = '2026-11'
+WHERE (bills.name, cycles.month) IN (VALUES ('BDO Home Loan', '2026-11'), ('Batelec', '2026-12'))
   AND payables.status <> 'paid' AND payables.amount_cents IS NOT NULL;
 
+-- The event goes in first, while the Payable still reads as it did, in the shape of
+-- tracker.PayableState for Undo.
+INSERT INTO events (occurred_at, actor_telegram_id, actor_name, action,
+                    cycle_id, bill_id, payable_id, before_json, after_json)
+SELECT CURRENT_TIMESTAMP, 0, 'system', 'payable.mark_paid', cycle_id, bill_id, id,
+       json_object('amount_cents', amount_cents, 'status', status,  'paid_by', NULL, 'paid_at', NULL),
+       json_object('amount_cents', amount_cents, 'status', 'paid', 'paid_by', NULL, 'paid_at', NULL)
+FROM payables WHERE id IN (SELECT id FROM unticked_payables);
+
 UPDATE payables SET status = 'paid', paid_by = NULL, paid_at = NULL, updated_at = CURRENT_TIMESTAMP
-WHERE status <> 'paid' AND amount_cents IS NOT NULL
-  AND bill_id IN (SELECT id FROM bills WHERE name = 'BDO Home Loan')
-  AND cycle_id IN (SELECT id FROM cycles WHERE month = '2026-11');
+WHERE id IN (SELECT id FROM unticked_payables);
+DROP TABLE unticked_payables;
 
 -- Close what that leaves settled. An archived Bill's unpaid lines do not count, as on the Board.
 UPDATE cycles SET closed_at = CURRENT_TIMESTAMP
@@ -67,8 +80,8 @@ WHERE closed_at IS NULL
 
 -- +goose Down
 
--- The data cleanup is not reversible: deleted Payables are gone, and the archived Bills, the
--- Paid home loan and the closed Cycles stay as they are. Restore a backup to get those back.
+-- The data cleanup is not reversible: September and the deleted Payables are gone, and the
+-- archived Bills, the Payables marked Paid and the closed Cycles stay as they are. Restore a backup to get those back.
 UPDATE bills SET due_day = NULL WHERE name IN ('Batelec', 'Water', 'Internet PLDT');
 
 ALTER TABLE payables DROP COLUMN due_date;

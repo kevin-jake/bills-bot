@@ -36,11 +36,13 @@ func TestCleanupMigration(t *testing.T) {
 		t.Helper()
 		require.NoError(t, db.Exec(sql, args...).Error)
 	}
-	// Cycles 1 to 4 are open; 5 was closed long ago and 6 has no Payables.
+	// Cycles 1 to 4 are open; 5 was closed long ago, 6 has no Payables and 7 is
+	// the September that goes.
 	exec(`INSERT INTO cycles (id, month, opened_at, closed_at) VALUES
 		(1, '2026-10', '2026-10-01 00:00:00', NULL), (2, '2026-11', '2026-11-01 00:00:00', NULL),
 		(3, '2026-12', '2026-12-01 00:00:00', NULL), (4, '2027-01', '2027-01-01 00:00:00', NULL),
-		(5, '2026-09', '2026-09-01 00:00:00', '2026-09-20 00:00:00'), (6, '2026-08', '2026-08-01 00:00:00', NULL)`)
+		(5, '2026-07', '2026-07-01 00:00:00', '2026-07-20 00:00:00'), (6, '2026-08', '2026-08-01 00:00:00', NULL),
+		(7, '2026-09', '2026-09-01 00:00:00', NULL)`)
 	payable := func(id, cycle int, bill string, amount any, status string) {
 		t.Helper()
 		exec(`INSERT INTO payables (id, cycle_id, bill_id, amount_cents, status, channel)
@@ -56,25 +58,38 @@ func TestCleanupMigration(t *testing.T) {
 	payable(30, 3, "BDO Home Loan", 2000, "due") // another month's loan is left alone
 	payable(31, 3, "Internet PLDT", nil, "due")  // goes
 	payable(32, 3, "Water", 0, "due")            // zero is an amount: kept
+	payable(33, 3, "Batelec", 900, "due")        // becomes Paid
 	payable(40, 4, "Batelec", nil, "due")        // 2027: kept
 	payable(41, 4, "GCash funds", nil, "due")    // goes, whatever the month
 	payable(42, 4, "Bahay", nil, "due")          // not a utility: kept
 	payable(50, 5, "Water", 300, "paid")
+	payable(70, 7, "Water", 300, "paid") // September goes, Paid or not
+	payable(71, 7, "Bahay", nil, "due")
 	exec(`INSERT INTO transfers (cycle_id, channel, sent_cents, sent_at, sent_by)
-		VALUES (2, 'sheena_bdo', 2000, '2026-11-10 00:00:00', 111)`)
+		VALUES (2, 'sheena_bdo', 2000, '2026-11-10 00:00:00', 111),
+		(7, 'sheena_bdo', 300, '2026-09-10 00:00:00', 111)`)
 	exec(`INSERT INTO events (id, occurred_at, actor_telegram_id, actor_name, action, cycle_id, bill_id, payable_id)
-		SELECT 1, '2026-11-02 00:00:00', 111, 'Kevin', 'payable.undo', 2, bill_id, id FROM payables WHERE id = 21`)
+		SELECT 1, '2026-11-02 00:00:00', 111, 'Kevin', 'payable.undo', 2, bill_id, id FROM payables WHERE id = 21
+		UNION ALL SELECT 2, '2026-09-02 00:00:00', 111, 'Kevin', 'payable.mark_paid', 7, bill_id, id FROM payables WHERE id = 70`)
 
 	require.NoError(t, storage.Migrate(db, dir))
 
 	var ids []int
 	require.NoError(t, db.Raw("SELECT id FROM payables ORDER BY id").Scan(&ids).Error)
-	assert.Equal(t, []int{10, 11, 12, 20, 22, 30, 32, 40, 42, 50}, ids)
+	assert.Equal(t, []int{10, 11, 12, 20, 22, 30, 32, 33, 40, 42, 50}, ids)
 
 	var orphan storage.Event
 	require.NoError(t, db.First(&orphan, 1).Error)
 	assert.Nil(t, orphan.PayableID, "the event lets go of the deleted payable")
 	assert.NotNil(t, orphan.BillID, "and still says which bill it was about")
+
+	var september storage.Event
+	require.NoError(t, db.First(&september, 2).Error)
+	assert.Nil(t, september.PayableID)
+	assert.Nil(t, september.CycleID)
+	var transfers []int
+	require.NoError(t, db.Raw("SELECT cycle_id FROM transfers").Scan(&transfers).Error)
+	assert.Equal(t, []int{2}, transfers)
 
 	var archived []string
 	require.NoError(t, db.Raw("SELECT name FROM bills WHERE archived_at IS NOT NULL ORDER BY id").Scan(&archived).Error)
@@ -85,7 +100,7 @@ func TestCleanupMigration(t *testing.T) {
 	assert.Equal(t, []string{"2026-08", "2026-12", "2027-01"}, open)
 	old, err := storage.FindCycle(db, 5)
 	require.NoError(t, err)
-	assert.Equal(t, "2026-09-20", old.ClosedAt.Format(time.DateOnly), "a closed month keeps its date")
+	assert.Equal(t, "2026-07-20", old.ClosedAt.Format(time.DateOnly), "a closed month keeps its date")
 
 	tr := tracker.New(db)
 	loan, snap, err := tr.Payable(20)
@@ -95,6 +110,11 @@ func TestCleanupMigration(t *testing.T) {
 	assert.Nil(t, loan.PaidBy)
 	assert.Nil(t, loan.PaidAt)
 	assert.True(t, snap.Cycle.Closed())
+
+	batelec, _, err := tr.Payable(33)
+	require.NoError(t, err)
+	assert.True(t, batelec.Paid())
+	assert.Nil(t, batelec.PaidBy)
 
 	var event storage.Event
 	require.NoError(t, db.Where("payable_id = 20").First(&event).Error)
