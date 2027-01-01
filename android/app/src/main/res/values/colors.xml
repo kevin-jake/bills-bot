@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same names and values as internal/web/static/app.css. -->
+<resources>
+    <color name="desk">#e3e9ef</color>
+    <color name="pen">#2446b8</color>
+    <color name="note">#ffd95a</color>
+    <color name="note_ink">#2b2410</color>
+    <color name="icon_note">#ffd95a</color>
+    <color name="icon_fold">#d9ae1f</color>
+    <color name="icon_ink">#2b2410</color>
+    <color name="icon_background">#2446b8</color>
+</resources>

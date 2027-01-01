@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bills</string>
+
+    <string name="address_title">Where is your Bills server?</string>
+    <string name="address_text">Type its address once. It is kept on this phone only.</string>
+    <string name="address_label">Server address</string>
+    <string name="address_go">Continue</string>
+    <string name="address_checking">Checking…</string>
+    <string name="address_empty">Type the address of your Bills server.</string>
+    <string name="address_invalid">That does not look like a server address. It should read like bills.example.com.</string>
+    <string name="address_http">This app only connects over https://, because http:// would send your password unprotected.</string>
+    <string name="address_unknown">No server has that name. Check the spelling, and that this phone is online.</string>
+    <string name="address_untrusted">A server answered at %1$s, but no secure connection could be made to it.</string>
+    <string name="address_silent">Nothing answered at %1$s. Check the address, and that this phone is on the right network.</string>
+    <string name="address_other">Something answered at %1$s, but it is not a Bills server.</string>
+
+    <string name="unreachable_title">The Bills server cannot be reached</string>
+    <string name="unreachable_text">%1$s did not answer, so the Board cannot be shown.\n\nReminders already on this phone still come.</string>
+    <string name="unreachable_retry">Retry</string>
+    <string name="unreachable_trying">Trying…</string>
+    <string name="unreachable_change">Change server address</string>
+
+    <string name="download_started">Downloading %1$s</string>
+    <string name="no_app">No app on this phone can open that.</string>
+
+    <string name="channel">Reminders</string>
+    <string name="sign_in_title">Sign in to Bills again</string>
+    <string name="sign_in_text">Reminders stay up to date only while you are signed in. The ones already on this phone still come.</string>
+
+    <string name="battery_title">Let Reminders come on time</string>
+    <string name="battery_text">To save battery, Android can hold back an app that is rarely opened, and a Reminder could then come late. Exempting Bills from that prevents it.</string>
+    <string name="battery_go">Continue</string>
+    <string name="battery_skip">Not now</string>
+</resources>

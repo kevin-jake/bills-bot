@@ -14,6 +14,13 @@
 /cmd/bot/bot
 *.exe
 
+# Android build output
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties
+
 # Test / coverage artifacts
 *.out
 coverage.*

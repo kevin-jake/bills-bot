@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="test-reminder"
+        android:shortcutLongLabel="@string/test_reminder"
+        android:shortcutShortLabel="@string/test_reminder_short">
+        <intent
+            android:action="io.github.kevinjake.bills.TEST_REMINDER"
+            android:targetClass="io.github.kevinjake.bills.TestReminderActivity"
+            android:targetPackage="io.github.kevinjake.bills" />
+    </shortcut>
+</shortcuts>

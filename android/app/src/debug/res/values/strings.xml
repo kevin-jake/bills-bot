@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Replaces the one in main. -->
+    <string name="address_text">Type its address once. It is kept on this phone only.\n\nThis test build also takes an address that starts with http://.</string>
+
+    <string name="test_reminder">Test Reminder in 1 minute</string>
+    <string name="test_reminder_short">Test Reminder</string>
+    <string name="test_body">This one came from the phone alone.\nThe app was closed, and no server was asked.</string>
+    <string name="test_set">A test Reminder comes in 1 minute. Leave Bills closed until then.</string>
+    <string name="test_blocked">Notifications are off for Bills. Allow them in the phone\'s settings, then try again.</string>
+</resources>
