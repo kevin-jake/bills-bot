@@ -38,18 +38,18 @@ func TestNewMonthPostsAndPinsABoardWithEveryBillUnknown(t *testing.T) {
 	assert.Equal(t, groupChatID, posted.ChatID)
 	assert.Equal(t, tgbotapi.ModeHTML, posted.ParseMode)
 	assert.True(t, strings.HasPrefix(posted.Text, "📋 <b>Bills — September 2026</b>\n"+
-		"<i>0 of 16 paid · 16 no amount yet</i>"))
-	assert.Contains(t, posted.Text, "? BDO JCB CC ••5994 · — · Sheena BDO · due 5")
+		"<i>0 of 13 paid · 13 no amount yet</i>"))
+	assert.Contains(t, posted.Text, "? BDO JCB CC ••5994 · — · Sheena BDO · due 5 next month")
 	assert.Contains(t, posted.Text, "? Internet PLDT · — · → RCBC Visa Airmiles")
-	assert.Equal(t, 16, strings.Count(posted.Text, "\n? "), "every bill opens unknown")
-	assert.Contains(t, posted.Text, "<b>To settle ₱0.00</b> <i>(15 unknown)</i>")
+	assert.Equal(t, 13, strings.Count(posted.Text, "\n? "), "every bill opens unknown")
+	assert.Contains(t, posted.Text, "<b>To settle ₱0.00</b> <i>(12 unknown)</i>")
 	assert.Contains(t, posted.Text, "Sheena PSBank: need ₱0.00 <i>(tentative, 1 unknown)</i> · not sent")
 
 	markup, ok := posted.ReplyMarkup.(tgbotapi.InlineKeyboardMarkup)
 	require.True(t, ok, "the board carries its buttons")
-	require.Len(t, markup.InlineKeyboard, 9, "16 bills two to a row, then refresh and transfer")
+	require.Len(t, markup.InlineKeyboard, 8, "13 bills two to a row, then refresh and transfer")
 	assert.Equal(t, "? Unionbank Mastercard CC", markup.InlineKeyboard[0][0].Text)
-	last := markup.InlineKeyboard[8]
+	last := markup.InlineKeyboard[7]
 	assert.Equal(t, "🔄 Refresh", last[0].Text)
 
 	pins := requestsOf[tgbotapi.PinChatMessageConfig](sender)
@@ -262,10 +262,10 @@ func TestAddingABillMidMonthRefreshesTheBoard(t *testing.T) {
 	edits := requestsOf[tgbotapi.EditMessageTextConfig](sender)
 	require.Len(t, edits, 1)
 	assert.Contains(t, edits[0].Text, "? Netflix · — · Kevin")
-	assert.Contains(t, edits[0].Text, "0 of 17 paid")
+	assert.Contains(t, edits[0].Text, "0 of 14 paid")
 }
 
-// closeCycle closes a Cycle directly, without paying sixteen bills to get there.
+// closeCycle closes a Cycle directly, without paying every bill to get there.
 func closeCycle(t *testing.T, db *gorm.DB, cycleID int64) {
 	t.Helper()
 	require.NoError(t, db.Exec(

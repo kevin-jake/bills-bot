@@ -60,10 +60,12 @@ func (t *Tracker) History(billID int64, months int) (domain.History, error) {
 				return fmt.Errorf("payable %d is in month %q: %w", line.ID, line.Month, err)
 			}
 			payable := toDomainPayable(storage.PayableLine{
-				Payable:   line.Payable,
-				BillName:  line.BillName,
-				CardLast4: line.CardLast4,
-				DueDay:    line.DueDay,
+				Payable:      line.Payable,
+				BillName:     line.BillName,
+				CardLast4:    line.CardLast4,
+				DueDay:       line.DueDay,
+				AutoDebited:  line.AutoDebited,
+				DueNextMonth: line.DueNextMonth,
 			})
 			history.Entries = append(history.Entries, domain.HistoryEntry{
 				Month:   month,

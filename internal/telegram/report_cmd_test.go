@@ -37,7 +37,7 @@ func TestHistoryNamesWhoeverPaid(t *testing.T) {
 
 	// The day is whatever day the test runs: the tracker stamps paid_at with the real
 	// clock, deliberately, rather than with the bot's injectable one.
-	assert.Regexp(t, `Sep 2026 · ₱3,000\.00 · ✓ \d+ Sep \(Someone\)`,
+	assert.Regexp(t, `Sep 2026 · ₱3,000\.00 · ✓ \d+ [A-Z][a-z]{2} \(Someone\)`,
 		command(t, bot, sender, "/history batelec"))
 }
 
@@ -72,14 +72,14 @@ func TestSummaryTotsUpTheMonthPeopleAreWorkingOn(t *testing.T) {
 	text := command(t, bot, sender, "/summary")
 
 	assert.Contains(t, text, "📊 <b>September 2026</b>")
-	assert.Contains(t, text, "<i>1 of 16 paid · 14 no amount yet</i>")
+	assert.Contains(t, text, "<i>1 of 13 paid · 11 no amount yet</i>")
 	assert.Contains(t, text, "RCBC · ₱103,431.23 (1 unknown) · 0 of 2 paid")
-	assert.Contains(t, text, "Kevin · ₱3,000.00 (5 unknown) · 1 of 6 paid")
+	assert.Contains(t, text, "Kevin · ₱3,000.00 (2 unknown) · 1 of 3 paid")
 	assert.Contains(t, text, "Sheena BPI · need ₱103,431.23 <i>(tentative, 4 unknown)</i> · "+
 		"sent ₱205,601.58 (+₱102,170.35)")
 	assert.Contains(t, text, "Sheena PSBank · need ₱0.00 <i>(tentative, 1 unknown)</i> · not sent")
-	assert.Contains(t, text, "<b>To settle ₱106,431.23</b> <i>(13 unknown)</i>")
-	assert.Contains(t, text, "<b>Cash out ₱3,000.00</b> <i>(5 unknown)</i>")
+	assert.Contains(t, text, "<b>To settle ₱106,431.23</b> <i>(10 unknown)</i>")
+	assert.Contains(t, text, "<b>Cash out ₱3,000.00</b> <i>(2 unknown)</i>")
 }
 
 func TestSummaryOfAMonthThatWasNamed(t *testing.T) {
@@ -112,7 +112,7 @@ func TestExportSendsEveryPayableAsACSVFile(t *testing.T) {
 	assert.Equal(t, "bills_export.csv", file.Name)
 
 	rows := strings.Split(strings.TrimRight(string(file.Bytes), "\n"), "\n")
-	require.Len(t, rows, 17, "a header and every bill of the month")
+	require.Len(t, rows, 14, "a header and every bill of the month")
 	assert.Equal(t, "month,section,bill,channel,card,amount,status,paid_at,paid_by", rows[0])
 	assert.Contains(t, rows, "2026-09,RCBC,RCBC JCB CC,Sheena BPI,,103431.23,funded,,")
 	assert.Contains(t, rows, "2026-09,BDO,BDO JCB CC,Sheena BDO,,,due,,")

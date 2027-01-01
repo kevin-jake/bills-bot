@@ -36,7 +36,7 @@ func Reminder(snaps []domain.Snapshot, now time.Time) string {
 		}
 
 		slices.SortStableFunc(unpaid, func(a, b domain.Payable) int {
-			return dueOrder(a) - dueOrder(b)
+			return domain.CompareDueDates(a.DueDate(snap.Cycle.Month), b.DueDate(snap.Cycle.Month))
 		})
 
 		body = append(body, "", "<b>"+snap.Cycle.Month.Title()+"</b>")
@@ -73,15 +73,6 @@ func transfersNotSent(snap domain.Snapshot) []string {
 		}
 	}
 	return channels
-}
-
-// dueOrder sorts a Payable by the day it falls due. A Bill with no fixed day sorts after
-// every day of every month.
-func dueOrder(p domain.Payable) int {
-	if p.DueDay == 0 {
-		return 32
-	}
-	return p.DueDay
 }
 
 // startOfDay is midnight in Manila on the day t falls, which is what "already gone by"

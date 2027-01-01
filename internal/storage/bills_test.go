@@ -27,7 +27,7 @@ func TestSeedListsTheStickyNote(t *testing.T) {
 
 	bills, err := storage.ListActiveBills(db)
 	require.NoError(t, err)
-	assert.Len(t, bills, 16)
+	assert.Len(t, bills, 13)
 }
 
 func TestSeedChargesOnlyPLDTToACard(t *testing.T) {
@@ -46,18 +46,6 @@ func TestSeedChargesOnlyPLDTToACard(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string]string{"Internet PLDT": "RCBC Visa Airmiles"}, charged)
-}
-
-func TestSeedPaysTheInvestmentsInCash(t *testing.T) {
-	db := storagetest.Open(t)
-
-	for _, name := range []string{"BPI Investment", "BPI Wealth Builder"} {
-		bill, err := storage.FindActiveBillByName(db, name)
-		require.NoError(t, err)
-		require.NotNil(t, bill, "%s should be seeded", name)
-		assert.Equal(t, "kevin_direct", bill.Channel, "%s is paid by Kevin in cash", name)
-		assert.Nil(t, bill.CardName)
-	}
 }
 
 func TestFindByNameIsCaseInsensitive(t *testing.T) {
@@ -93,7 +81,7 @@ func TestArchivedBillsAreLeftOffTheStandingList(t *testing.T) {
 
 	bills, err := storage.ListActiveBills(db)
 	require.NoError(t, err)
-	assert.Len(t, bills, 15)
+	assert.Len(t, bills, 12)
 
 	found, err := storage.FindActiveBillByName(db, "Water")
 	require.NoError(t, err)

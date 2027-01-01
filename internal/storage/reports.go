@@ -13,10 +13,12 @@ import (
 // the parts of the Bill that are read live, exactly as PayableLine does within a Cycle.
 type HistoryLine struct {
 	Payable
-	Month     string
-	BillName  string
-	CardLast4 *string
-	DueDay    *int
+	Month        string
+	BillName     string
+	CardLast4    *string
+	DueDay       *int
+	AutoDebited  bool
+	DueNextMonth bool
 }
 
 // ListBillHistory returns a Bill's Payables newest month first, at most limit of them.
@@ -24,7 +26,8 @@ func ListBillHistory(db *gorm.DB, billID int64, limit int) ([]HistoryLine, error
 	var lines []HistoryLine
 	err := db.Raw(`
 		SELECT payables.*, cycles.month AS month, bills.name AS bill_name,
-		       bills.card_last4 AS card_last4, bills.due_day AS due_day
+		       bills.card_last4 AS card_last4, bills.due_day AS due_day,
+		       bills.auto_debited AS auto_debited, bills.due_next_month AS due_next_month
 		FROM payables
 		JOIN cycles ON cycles.id = payables.cycle_id
 		JOIN bills  ON bills.id = payables.bill_id

@@ -27,14 +27,14 @@ func TestOpenCycleCopiesTheStandingListWithEveryAmountUnknown(t *testing.T) {
 	assert.False(t, snap.Cycle.Closed())
 	assert.False(t, snap.Cycle.HasBoard())
 
-	require.Len(t, snap.Payables, 16)
+	require.Len(t, snap.Payables, 13)
 	for _, p := range snap.Payables {
 		assert.False(t, p.AmountKnown(), "%s should open with no amount", p.BillName)
 		assert.Equal(t, domain.StatusDue, p.Status, "%s should open due", p.BillName)
 	}
 	assert.Equal(t, "Unionbank Mastercard CC", snap.Payables[0].BillName, "payables come in board order")
-	assert.Len(t, snap.SectionGroups(), 9)
-	assert.Equal(t, 16, snap.UnknownCount())
+	assert.Len(t, snap.SectionGroups(), 8)
+	assert.Equal(t, 13, snap.UnknownCount())
 }
 
 func TestOpenCycleSnapshotsTheChannelAndCard(t *testing.T) {
@@ -66,7 +66,7 @@ func TestOpenCycleTwiceChangesNothing(t *testing.T) {
 	var payables, events int64
 	require.NoError(t, db.Raw("SELECT COUNT(*) FROM payables").Scan(&payables).Error)
 	require.NoError(t, db.Raw("SELECT COUNT(*) FROM events WHERE action = 'cycle.open'").Scan(&events).Error)
-	assert.Equal(t, int64(16), payables)
+	assert.Equal(t, int64(13), payables)
 	assert.Equal(t, int64(1), events)
 }
 
@@ -153,8 +153,8 @@ func TestAddBillMidCycleJoinsEveryOpenCycleButNotAClosedOne(t *testing.T) {
 
 	open, err := tr.Snapshot(sep.Cycle.ID)
 	require.NoError(t, err)
-	require.Len(t, open.Payables, 17)
-	netflix := open.Payables[16]
+	require.Len(t, open.Payables, 14)
+	netflix := open.Payables[13]
 	assert.Equal(t, "Netflix", netflix.BillName)
 	assert.Equal(t, domain.StatusDue, netflix.Status)
 	assert.False(t, netflix.AmountKnown())
@@ -162,5 +162,5 @@ func TestAddBillMidCycleJoinsEveryOpenCycleButNotAClosedOne(t *testing.T) {
 
 	closed, err := tr.Snapshot(aug.Cycle.ID)
 	require.NoError(t, err)
-	assert.Len(t, closed.Payables, 16, "a settled month is not reopened by a new bill")
+	assert.Len(t, closed.Payables, 13, "a settled month is not reopened by a new bill")
 }

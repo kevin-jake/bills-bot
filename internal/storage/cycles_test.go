@@ -74,10 +74,10 @@ func TestPayableLinesComeInBoardOrderWithTheBillName(t *testing.T) {
 	lines, err := storage.ListPayableLines(db, cycle.ID)
 
 	require.NoError(t, err)
-	require.Len(t, lines, 16)
+	require.Len(t, lines, 13)
 	assert.Equal(t, "Unionbank Mastercard CC", lines[0].BillName)
 	assert.Equal(t, "BDO JCB CC", lines[1].BillName)
-	assert.Equal(t, "GCash funds", lines[15].BillName)
+	assert.Equal(t, "Water", lines[12].BillName)
 	assert.Nil(t, lines[0].AmountCents, "a new payable's amount is unknown")
 	assert.NotZero(t, lines[0].ID)
 	assert.NotZero(t, lines[0].SectionID)

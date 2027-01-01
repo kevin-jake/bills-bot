@@ -25,13 +25,13 @@ func TestBillsPrintsTheStickyNoteGroupedBySection(t *testing.T) {
 	text := command(t, bot, sender, "/bills")
 
 	assert.Equal(t, tgbotapi.ModeHTML, sender.messages[0].ParseMode)
-	assert.Contains(t, text, "16 bills in 9 sections")
-	assert.Contains(t, text, "<b>BDO</b>\n• BDO JCB CC ••5994 · Sheena BDO · due 5\n"+
-		"• BDO Unionpay CC ••1630 · Sheena BDO · due 5\n• BDO Home Loan · Sheena BDO · due 25")
+	assert.Contains(t, text, "13 bills in 8 sections")
+	assert.Contains(t, text, "<b>BDO</b>\n• BDO JCB CC ••5994 · Sheena BDO · due 5 next month\n"+
+		"• BDO Unionpay CC ••1630 · Sheena BDO · due 5 next month\n• BDO Home Loan · Sheena BDO · due 25")
 	assert.Contains(t, text, "• Unionbank Mastercard CC ••2943 · Kevin · due 28")
 	assert.Contains(t, text, "• PSBank Car Loan · Sheena PSBank · due 19")
-	assert.Contains(t, text, "• Internet PLDT · → RCBC Visa Airmiles")
-	assert.Contains(t, text, "• BPI Wealth Builder · Kevin")
+	assert.Contains(t, text, "• Internet PLDT · → RCBC Visa Airmiles · due 5")
+	assert.NotContains(t, text, "BPI Wealth Builder", "the investments have left the list")
 }
 
 func TestBillsListsSectionsInDisplayOrder(t *testing.T) {
@@ -41,7 +41,7 @@ func TestBillsListsSectionsInDisplayOrder(t *testing.T) {
 
 	order := []string{
 		"<b>UnionBank</b>", "<b>BDO</b>", "<b>RCBC</b>", "<b>BPI</b>", "<b>HSBC</b>",
-		"<b>PSBank</b>", "<b>Bahay</b>", "<b>Investment</b>", "<b>Utilities</b>",
+		"<b>PSBank</b>", "<b>Bahay</b>", "<b>Utilities</b>",
 	}
 	at := 0
 	for _, heading := range order {
@@ -58,7 +58,7 @@ func TestBillsAddPutsABillOnTheList(t *testing.T) {
 
 	assert.Contains(t, added, "Added <b>Netflix</b> · Kevin, under <b>Utilities</b>.")
 	assert.Contains(t, command(t, bot, sender, "/bills"), "• Netflix · Kevin")
-	assert.Contains(t, command(t, bot, sender, "/bills"), "17 bills in 9 sections")
+	assert.Contains(t, command(t, bot, sender, "/bills"), "14 bills in 8 sections")
 }
 
 func TestBillsAddChargedToACardNamesTheCard(t *testing.T) {
@@ -108,7 +108,7 @@ func TestBillsAddRefusals(t *testing.T) {
 			bot, sender := newTestBot(t)
 
 			assert.Contains(t, command(t, bot, sender, tt.command), tt.want)
-			assert.Contains(t, command(t, bot, sender, "/bills"), "16 bills",
+			assert.Contains(t, command(t, bot, sender, "/bills"), "13 bills",
 				"a refused bill must not reach the list")
 		})
 	}
@@ -126,7 +126,7 @@ func TestBillsSectionAppendsAHeading(t *testing.T) {
 	command(t, bot, sender, "/bills add Netflix | Subscriptions | kevin")
 	text := command(t, bot, sender, "/bills")
 	assert.Contains(t, text, "<b>Subscriptions</b>\n• Netflix · Kevin")
-	assert.Contains(t, text, "17 bills in 10 sections")
+	assert.Contains(t, text, "14 bills in 9 sections")
 }
 
 func TestBillsSectionRefusesADuplicate(t *testing.T) {

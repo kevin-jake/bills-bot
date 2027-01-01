@@ -47,8 +47,8 @@ func TestMarkPaidStrikesTheLineThrough(t *testing.T) {
 	tap(bot, groupChatID, sheenaID, "p:"+itoa(p.ID))
 
 	board := lastEdit(t, sender, 1)
-	assert.Contains(t, board.Text, "✓ <s>Batelec · ₱3,120.50 · Kevin</s>")
-	assert.Contains(t, board.Text, "1 of 16 paid")
+	assert.Contains(t, board.Text, "✓ <s>Batelec · ₱3,120.50 · Kevin · due 15</s>")
+	assert.Contains(t, board.Text, "1 of 13 paid")
 	require.NotNil(t, board.ReplyMarkup, "the board's own buttons come back")
 	assert.Equal(t, "✓ Batelec is paid.", lastAnswer(t, sender).Text)
 
@@ -158,7 +158,7 @@ func TestUndoFromTheClosingMessageReopensTheMonth(t *testing.T) {
 	})
 
 	board := lastEdit(t, sender, 1)
-	assert.Contains(t, board.Text, "15 of 16 paid")
+	assert.Contains(t, board.Text, "12 of 13 paid")
 	assert.NotNil(t, board.ReplyMarkup, "the buttons are back")
 
 	allPins := requestsOf[tgbotapi.PinChatMessageConfig](sender)

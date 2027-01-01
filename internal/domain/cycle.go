@@ -40,10 +40,15 @@ type Payable struct {
 	SectionID int64
 	Channel   Channel
 	CardName  string
-	// CardLast4 and DueDay are read live from the Bill, like the name: they describe the
-	// card or loan itself rather than what happened in this month.
-	CardLast4 string
-	DueDay    int
+	// CardLast4, DueDay, DueNextMonth and AutoDebited are read live from the Bill, like the
+	// name: they describe the card or loan itself rather than what happened in this month.
+	CardLast4    string
+	DueDay       int
+	DueNextMonth bool
+	AutoDebited  bool
+	// CorrectedDueDate is the Due date this month's statement gave, as midnight in Manila, or
+	// the zero time while the Bill's Due day stands.
+	CorrectedDueDate time.Time
 	// AmountCents is nil while the amount is unknown. Zero is a real amount: nothing due.
 	AmountCents *int64
 	Status      Status
@@ -66,11 +71,26 @@ func (p Payable) ChannelLabel() string {
 func (p Payable) DisplayName() string { return DisplayName(p.BillName, p.CardLast4) }
 
 // DueLabel writes when the Payable falls due, or empty when its Bill has no fixed day.
-func (p Payable) DueLabel() string { return DueLabel(p.DueDay) }
+// A corrected Due date names its month, since it can land outside the Cycle's.
+func (p Payable) DueLabel() string {
+	if !p.CorrectedDueDate.IsZero() {
+		return "due " + p.CorrectedDueDate.Format("2 Jan")
+	}
+	return DueLabel(p.DueDay, p.DueNextMonth)
+}
 
-// DueDate is when the Payable falls due within the Cycle's month, or the zero time when
-// its Bill has no fixed day.
-func (p Payable) DueDate(month Month) time.Time { return DueDate(month, p.DueDay) }
+// DueDate is when the Payable of a Cycle for month falls due: the corrected date when there
+// is one, otherwise the Bill's Due day in that month or the next. It is the zero time when
+// there is neither.
+func (p Payable) DueDate(month Month) time.Time {
+	if !p.CorrectedDueDate.IsZero() {
+		return p.CorrectedDueDate
+	}
+	if p.DueNextMonth {
+		month = month.Next()
+	}
+	return DueDate(month, p.DueDay)
+}
 
 // Transfer is the money Kevin sent into one of Sheena's accounts for a Cycle.
 type Transfer struct {

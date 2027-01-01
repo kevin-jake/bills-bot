@@ -84,3 +84,34 @@ func TestMonthDays(t *testing.T) {
 	assert.Equal(t, 28, domain.Month{Year: 2026, Month: time.February}.Days())
 	assert.Equal(t, 29, domain.Month{Year: 2028, Month: time.February}.Days())
 }
+
+func TestPayableDueDate(t *testing.T) {
+	december := domain.Month{Year: 2026, Month: time.December}
+	day := func(year int, month time.Month, day int) time.Time {
+		return time.Date(year, month, day, 0, 0, 0, 0, domain.Manila)
+	}
+	tests := []struct {
+		name    string
+		payable domain.Payable
+		month   domain.Month
+		want    time.Time
+		label   string
+	}{
+		{"its bill's due day", domain.Payable{DueDay: 25}, december, day(2026, 12, 25), "due 25"},
+		{"the month after, over new year", domain.Payable{DueDay: 5, DueNextMonth: true},
+			december, day(2027, 1, 5), "due 5 next month"},
+		{"the month after is the short one", domain.Payable{DueDay: 31, DueNextMonth: true},
+			december.Next(), day(2027, 2, 28), "due 31 next month"},
+		{"a correction beats both", domain.Payable{DueDay: 5, DueNextMonth: true,
+			CorrectedDueDate: day(2027, 1, 7)}, december, day(2027, 1, 7), "due 7 Jan"},
+		{"a correction needs no due day", domain.Payable{CorrectedDueDate: day(2026, 12, 9)},
+			december, day(2026, 12, 9), "due 9 Dec"},
+		{"no due day, whatever the month", domain.Payable{DueNextMonth: true}, december, time.Time{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.payable.DueDate(tt.month))
+			assert.Equal(t, tt.label, tt.payable.DueLabel())
+		})
+	}
+}

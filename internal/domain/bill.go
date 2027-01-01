@@ -31,7 +31,12 @@ type Bill struct {
 	CardLast4 string
 	// DueDay is the day of the month the Bill falls due, or 0 for a Bill with no fixed day.
 	// A day past the end of a short month means that month's last day; see DueDate.
-	DueDay       int
+	DueDay int
+	// DueNextMonth says the Due day falls in the month after the Cycle, as the BDO cards' does.
+	DueNextMonth bool
+	// AutoDebited says the bank collects the Bill by itself, so the household only sends the
+	// Relay.
+	AutoDebited  bool
 	DisplayOrder int
 	Archived     bool
 }
@@ -46,7 +51,7 @@ func (b Bill) ChannelLabel() string {
 func (b Bill) DisplayName() string { return DisplayName(b.Name, b.CardLast4) }
 
 // DueLabel writes when the Bill falls due, or empty when it has no fixed day.
-func (b Bill) DueLabel() string { return DueLabel(b.DueDay) }
+func (b Bill) DueLabel() string { return DueLabel(b.DueDay, b.DueNextMonth) }
 
 // DisplayName joins a Bill's name to a card's last four digits.
 func DisplayName(name, last4 string) string {
@@ -56,13 +61,18 @@ func DisplayName(name, last4 string) string {
 	return name + " ••" + last4
 }
 
-// DueLabel writes a day of the month as the Board says it, "due 28". Day 0 has no label,
-// because a Bill without a fixed day is not late on any particular morning.
-func DueLabel(day int) string {
+// DueLabel writes a day of the month as the Board says it, "due 28", or "due 5 next month"
+// when it falls in the month after the Cycle. Day 0 has no label, because a Bill without a
+// fixed day is not late on any particular morning.
+func DueLabel(day int, nextMonth bool) string {
 	if day == 0 {
 		return ""
 	}
-	return "due " + strconv.Itoa(day)
+	label := "due " + strconv.Itoa(day)
+	if nextMonth {
+		label += " next month"
+	}
+	return label
 }
 
 // DueDate is the moment a Bill falls due within a month, in Manila: midnight at the start

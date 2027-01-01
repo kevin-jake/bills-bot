@@ -70,10 +70,10 @@ func TestBillsMoveListsABillUnderAnotherHeading(t *testing.T) {
 	bot, sender := newTestBot(t)
 	say(bot, "/newmonth")
 
-	text := command(t, bot, sender, "/bills move gcash | Investment")
+	text := command(t, bot, sender, "/bills move water | Bahay")
 
-	assert.Contains(t, text, "<b>GCash funds</b> is now listed under <b>Investment</b>, last.")
-	assert.Contains(t, boardText(t, sender), "BPI Wealth Builder · — · Kevin\n? GCash funds")
+	assert.Contains(t, text, "<b>Water</b> is now listed under <b>Bahay</b>, last.")
+	assert.Contains(t, boardText(t, sender), "Bahay · — · Sheena BPI · due 21\n? Water")
 }
 
 func TestBillsChannelMovesABillBetweenAccounts(t *testing.T) {
@@ -178,7 +178,7 @@ func TestArchivingTakesTheLineOffTheBoardAndKeepsTheHistory(t *testing.T) {
 	assert.Contains(t, settled[len(settled)-2].Text, "🗄 <b>Batelec</b> is off the standing list.")
 	assert.Contains(t, settled[len(settled)-2].Text, "1 board line withdrawn")
 	assert.NotContains(t, boardText(t, sender), "Batelec", "the line is off the board")
-	assert.Contains(t, boardText(t, sender), "15 no amount yet", "and out of the count")
+	assert.Contains(t, boardText(t, sender), "12 no amount yet", "and out of the count")
 
 	assert.NotContains(t, command(t, bot, sender, "/bills"), "• Batelec")
 	assert.Contains(t, command(t, bot, sender, "/bills archived"), "• Batelec · Kevin")
@@ -260,6 +260,9 @@ func TestASubcommandWrittenWrongShowsHowItIsWritten(t *testing.T) {
 
 func TestArchivedListIsEmptyUntilSomethingLeaves(t *testing.T) {
 	bot, sender := newTestBot(t)
+	for _, name := range []string{"BPI Investment", "BPI Wealth Builder", "GCash funds"} {
+		command(t, bot, sender, "/bills restore "+name)
+	}
 
 	assert.Contains(t, command(t, bot, sender, "/bills archived"),
 		"<i>Nothing has left the standing list.</i>")

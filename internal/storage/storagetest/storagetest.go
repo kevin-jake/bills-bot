@@ -35,7 +35,7 @@ func Open(t *testing.T) *gorm.DB {
 
 // OpenEmpty returns a migrated database with the seeded standing list removed, for tests
 // about constraints and rules that want to choose their own Sections and Bills rather
-// than work around the sixteen the seed puts there.
+// than work around the ones the seed puts there.
 func OpenEmpty(t *testing.T) *gorm.DB {
 	t.Helper()
 

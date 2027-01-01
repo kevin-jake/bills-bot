@@ -37,7 +37,7 @@ func TestSetAmountRecordsTheAmountAndReturnsTheFreshCycle(t *testing.T) {
 	require.True(t, change.After.AmountKnown())
 	assert.Equal(t, int64(10343123), *change.After.AmountCents)
 	assert.Equal(t, domain.StatusDue, change.After.Status)
-	assert.Equal(t, 15, change.Snap.UnknownCount(), "the snapshot already shows the new amount")
+	assert.Equal(t, 12, change.Snap.UnknownCount(), "the snapshot already shows the new amount")
 
 	again, _, err := tr.Payable(p.ID)
 	require.NoError(t, err)

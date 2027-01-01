@@ -25,9 +25,9 @@ func TestBillListGroupsTheStickyNoteBySection(t *testing.T) {
 	list, err := tr.BillList()
 
 	require.NoError(t, err)
-	require.Len(t, list, 9, "every seeded section has at least one bill")
+	require.Len(t, list, 8, "every section but Investment has a bill on it")
 	assert.Equal(t, "UnionBank", list[0].Section.Name, "sections come in display order")
-	assert.Equal(t, "Utilities", list[8].Section.Name)
+	assert.Equal(t, "Utilities", list[7].Section.Name)
 
 	bdo := list[1]
 	assert.Equal(t, "BDO", bdo.Section.Name)
@@ -67,7 +67,16 @@ func TestBillListCarriesTheCardDigitsAndDueDaysFromTheStickyNote(t *testing.T) {
 
 	water := bills["Water"]
 	assert.Empty(t, water.CardLast4)
-	assert.Zero(t, water.DueDay, "a utility has no fixed day")
+	assert.Equal(t, 28, water.DueDay)
+	assert.Equal(t, 15, bills["Batelec"].DueDay)
+	assert.Equal(t, 5, bills["Internet PLDT"].DueDay)
+
+	assert.True(t, loan.AutoDebited)
+	assert.True(t, bills["BDO Home Loan"].AutoDebited)
+	assert.False(t, bills["BDO JCB CC"].AutoDebited)
+	assert.True(t, bills["BDO JCB CC"].DueNextMonth)
+	assert.True(t, bills["BDO Unionpay CC"].DueNextMonth)
+	assert.False(t, water.DueNextMonth)
 }
 
 func TestBillListLabelsHowEachBillIsPaid(t *testing.T) {
@@ -87,7 +96,6 @@ func TestBillListLabelsHowEachBillIsPaid(t *testing.T) {
 	assert.Equal(t, "Sheena BPI", labels["RCBC JCB CC"])
 	assert.Equal(t, "Sheena PSBank", labels["PSBank Car Loan"])
 	assert.Equal(t, "→ RCBC Visa Airmiles", labels["Internet PLDT"])
-	assert.Equal(t, "Kevin", labels["BPI Investment"], "the investments are paid in cash")
 }
 
 func TestBillListLeavesOutEmptySections(t *testing.T) {
@@ -103,7 +111,7 @@ func TestBillListLeavesOutEmptySections(t *testing.T) {
 		assert.NotEqual(t, "HSBC", section.Section.Name,
 			"a section with nothing active on it is not a heading worth printing")
 	}
-	assert.Len(t, list, 8)
+	assert.Len(t, list, 7)
 }
 
 func TestAddSectionAppendsToTheEnd(t *testing.T) {

@@ -196,16 +196,18 @@ func createDuePayable(tx *gorm.DB, cycleID int64, bill storage.Bill) error {
 
 func toDomainPayable(line storage.PayableLine) domain.Payable {
 	p := domain.Payable{
-		ID:          line.ID,
-		CycleID:     line.CycleID,
-		BillID:      line.BillID,
-		BillName:    line.BillName,
-		SectionID:   line.SectionID,
-		Channel:     domain.Channel(line.Channel),
-		AmountCents: line.AmountCents,
-		Status:      domain.Status(line.Status),
-		PaidAt:      line.PaidAt,
-		PaidBy:      line.PaidBy,
+		ID:           line.ID,
+		CycleID:      line.CycleID,
+		BillID:       line.BillID,
+		BillName:     line.BillName,
+		SectionID:    line.SectionID,
+		AutoDebited:  line.AutoDebited,
+		DueNextMonth: line.DueNextMonth,
+		Channel:      domain.Channel(line.Channel),
+		AmountCents:  line.AmountCents,
+		Status:       domain.Status(line.Status),
+		PaidAt:       line.PaidAt,
+		PaidBy:       line.PaidBy,
 	}
 	if line.CardName != nil {
 		p.CardName = *line.CardName
@@ -215,6 +217,10 @@ func toDomainPayable(line storage.PayableLine) domain.Payable {
 	}
 	if line.DueDay != nil {
 		p.DueDay = *line.DueDay
+	}
+	if line.DueDate != nil {
+		// The schema refuses anything that is not a date, so there is no error to report.
+		p.CorrectedDueDate, _ = time.ParseInLocation(time.DateOnly, *line.DueDate, domain.Manila)
 	}
 	return p
 }

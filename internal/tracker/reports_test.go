@@ -93,7 +93,7 @@ func TestAllBillsKeepArchivedOnesSoAHistoryCanStillBeAskedFor(t *testing.T) {
 	for _, section := range list {
 		counted += len(section.Bills)
 	}
-	assert.Equal(t, 15, counted, "but it has left the standing list")
+	assert.Equal(t, 12, counted, "but it has left the standing list")
 }
 
 func TestAllSnapshotsReadEveryMonthOldestFirst(t *testing.T) {
@@ -113,7 +113,7 @@ func TestAllSnapshotsReadEveryMonthOldestFirst(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, snaps, 2)
 	assert.Equal(t, august, snaps[0].Cycle.Month)
-	assert.Len(t, snaps[0].Payables, 16, "each month is read whole, sections and all")
+	assert.Len(t, snaps[0].Payables, 13, "each month is read whole, sections and all")
 	assert.Len(t, snaps[0].Sections, 9)
 }
 

@@ -154,16 +154,18 @@ func FindBill(db *gorm.DB, id int64) (*Bill, error) {
 func UpdateBill(db *gorm.DB, b *Bill) error {
 	b.UpdatedAt = time.Now().UTC()
 	err := db.Model(&Bill{}).Where("id = ?", b.ID).Updates(map[string]any{
-		"name":          b.Name,
-		"aliases":       b.Aliases,
-		"section_id":    b.SectionID,
-		"channel":       b.Channel,
-		"card_name":     b.CardName,
-		"card_last4":    b.CardLast4,
-		"due_day":       b.DueDay,
-		"display_order": b.DisplayOrder,
-		"archived_at":   b.ArchivedAt,
-		"updated_at":    b.UpdatedAt,
+		"name":           b.Name,
+		"aliases":        b.Aliases,
+		"section_id":     b.SectionID,
+		"channel":        b.Channel,
+		"card_name":      b.CardName,
+		"card_last4":     b.CardLast4,
+		"due_day":        b.DueDay,
+		"auto_debited":   b.AutoDebited,
+		"due_next_month": b.DueNextMonth,
+		"display_order":  b.DisplayOrder,
+		"archived_at":    b.ArchivedAt,
+		"updated_at":     b.UpdatedAt,
 	}).Error
 	if err != nil {
 		return fmt.Errorf("update bill %d: %w", b.ID, err)

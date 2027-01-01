@@ -125,23 +125,23 @@ func TestAliasesAreWrittenAndCleared(t *testing.T) {
 func TestMoveBillListsItUnderAnotherSectionLast(t *testing.T) {
 	tr, _ := newTracker(t)
 	openSeptember(t, tr)
-	gcash := billNamed(t, tr, "GCash funds")
+	water := billNamed(t, tr, "Water")
 
-	change, err := tr.MoveBill(kevin, gcash.ID, "investment")
+	change, err := tr.MoveBill(kevin, water.ID, "bahay")
 
 	require.NoError(t, err)
-	assert.Equal(t, "Investment", change.Section, "the section is matched case-insensitively")
+	assert.Equal(t, "Bahay", change.Section, "the section is matched case-insensitively")
 
 	list, err := tr.BillList()
 	require.NoError(t, err)
 	for _, section := range list {
-		if section.Section.Name != "Investment" {
+		if section.Section.Name != "Bahay" {
 			continue
 		}
-		assert.Equal(t, "GCash funds", section.Bills[len(section.Bills)-1].Name,
+		assert.Equal(t, "Water", section.Bills[len(section.Bills)-1].Name,
 			"it joins the end of its new section")
 	}
-	assert.Equal(t, change.After.SectionID, lineOf(t, change.Snaps[0], gcash.ID).SectionID,
+	assert.Equal(t, change.After.SectionID, lineOf(t, change.Snaps[0], water.ID).SectionID,
 		"the open month regroups it too")
 }
 

@@ -74,8 +74,8 @@ func TestTheMonthOpensOnceAtEightOnTheFirst(t *testing.T) {
 
 	snap, err := tr.MonthSnapshot(domain.Month{Year: 2026, Month: time.September})
 	require.NoError(t, err)
-	assert.Len(t, snap.Payables, 16, "the standing list was copied in")
-	assert.Equal(t, 16, snap.UnknownCount(), "every amount starts blank")
+	assert.Len(t, snap.Payables, 13, "the standing list was copied in")
+	assert.Equal(t, 13, snap.UnknownCount(), "every amount starts blank")
 }
 
 func TestARestartDoesNotOpenTheMonthAgain(t *testing.T) {

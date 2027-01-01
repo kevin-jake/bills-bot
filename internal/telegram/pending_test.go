@@ -93,7 +93,7 @@ func TestBackPutsTheBoardsButtonsBack(t *testing.T) {
 
 	edit := lastEdit(t, sender, 1)
 	require.NotNil(t, edit.ReplyMarkup)
-	assert.Len(t, edit.ReplyMarkup.InlineKeyboard, 9, "the whole board keyboard again")
+	assert.Len(t, edit.ReplyMarkup.InlineKeyboard, 8, "the whole board keyboard again")
 }
 
 func TestSetAmountAsksTheTapperByName(t *testing.T) {
@@ -110,7 +110,7 @@ func TestSetAmountAsksTheTapperByName(t *testing.T) {
 	assert.Equal(t, tgbotapi.ForceReply{ForceReply: true, Selective: true}, prompt.ReplyMarkup)
 
 	edit := lastEdit(t, sender, 1)
-	assert.Len(t, edit.ReplyMarkup.InlineKeyboard, 9, "the menu closes once the question is asked")
+	assert.Len(t, edit.ReplyMarkup.InlineKeyboard, 8, "the menu closes once the question is asked")
 }
 
 func TestReplyingWithAnAmountEditsTheBoardLine(t *testing.T) {
@@ -127,7 +127,7 @@ func TestReplyingWithAnAmountEditsTheBoardLine(t *testing.T) {
 	assert.Equal(t, prompt+100, confirmation.ReplyToMessageID, "it replies to the typed amount")
 	board := lastEdit(t, sender, 1)
 	assert.Contains(t, board.Text, "☐ Internet PLDT · ₱2,499.00 · → RCBC Visa Airmiles")
-	assert.Contains(t, board.Text, "15 no amount yet")
+	assert.Contains(t, board.Text, "12 no amount yet")
 	assert.Contains(t, board.Text, "plus ₱2,499.00 charged to cards")
 	assert.Equal(t, "✓ <b>Internet PLDT</b> set to ₱2,499.00. — Kevin", lastEdit(t, sender, prompt).Text)
 
@@ -149,8 +149,8 @@ func TestReplyingZeroStrikesTheLineThrough(t *testing.T) {
 	reply(bot, kevinID, prompt, "0")
 
 	board := lastEdit(t, sender, 1)
-	assert.Contains(t, board.Text, "✓ <s>Water · ₱0.00 · Kevin</s>")
-	assert.Contains(t, board.Text, "1 of 16 paid")
+	assert.Contains(t, board.Text, "✓ <s>Water · ₱0.00 · Kevin · due 28</s>")
+	assert.Contains(t, board.Text, "1 of 13 paid")
 	assert.Equal(t, "✓ <b>Water</b>: nothing due this month, so it is marked paid. — Kevin",
 		lastEdit(t, sender, prompt).Text)
 	var buttons []string
@@ -188,7 +188,7 @@ func TestOnlyTheAskedPersonAnswers(t *testing.T) {
 	assert.Len(t, sender.messages, sent, "Sheena was not asked, so her number is chatter")
 	snap, err := bot.tracker.CurrentSnapshot()
 	require.NoError(t, err)
-	assert.Equal(t, 16, snap.UnknownCount())
+	assert.Equal(t, 13, snap.UnknownCount())
 }
 
 func TestCancelWithdrawsTheQuestion(t *testing.T) {
@@ -240,7 +240,7 @@ func TestAQuestionExpiresAfterTenMinutes(t *testing.T) {
 	assert.Contains(t, sender.lastText(), "That question expired")
 	snap, err := bot.tracker.CurrentSnapshot()
 	require.NoError(t, err)
-	assert.Equal(t, 16, snap.UnknownCount(), "a late answer changes nothing")
+	assert.Equal(t, 13, snap.UnknownCount(), "a late answer changes nothing")
 }
 
 func TestExpiryIsQuietForUnrelatedChatter(t *testing.T) {

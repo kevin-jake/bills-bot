@@ -254,6 +254,8 @@ func toDomainBill(row storage.Bill) domain.Bill {
 		Name:         row.Name,
 		SectionID:    row.SectionID,
 		Channel:      domain.Channel(row.Channel),
+		AutoDebited:  row.AutoDebited,
+		DueNextMonth: row.DueNextMonth,
 		DisplayOrder: row.DisplayOrder,
 		Archived:     row.Archived(),
 	}

@@ -87,7 +87,7 @@ func TestListCyclesAndBillsCoverWhatReportsRead(t *testing.T) {
 	require.Len(t, cycles, 2)
 	assert.Equal(t, "2026-08", cycles[0].Month, "oldest month first, closed or not")
 
-	bills, err := storage.ListBills(db)
+	bills, err := storage.ListActiveBills(db)
 	require.NoError(t, err)
 	archived := time.Now().UTC()
 	bills[0].ArchivedAt = &archived
@@ -98,7 +98,8 @@ func TestListCyclesAndBillsCoverWhatReportsRead(t *testing.T) {
 	require.NoError(t, err)
 	all, err := storage.ListBills(db)
 	require.NoError(t, err)
-	assert.Len(t, active, len(all)-1, "an archived bill leaves the standing list")
+	assert.Len(t, active, len(bills)-1, "an archived bill leaves the standing list")
+	assert.Len(t, all, 16, "and stays among every bill there has been")
 
 	found, err := storage.FindBill(db, bills[0].ID)
 	require.NoError(t, err)

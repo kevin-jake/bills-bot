@@ -34,6 +34,8 @@ type Bill struct {
 	// which an empty string or a zero day would quietly turn into a real value.
 	CardLast4    *string
 	DueDay       *int
+	AutoDebited  bool
+	DueNextMonth bool
 	DisplayOrder int
 	ArchivedAt   *time.Time
 	CreatedAt    time.Time
@@ -90,12 +92,15 @@ type Payable struct {
 	BillID  int64
 	// AmountCents is NULL while the amount is unknown, which is not the same as zero.
 	AmountCents *int64
-	Status      string
-	Channel     string
-	CardName    *string
-	PaidAt      *time.Time
-	PaidBy      *int64
-	UpdatedAt   time.Time
+	// DueDate is the corrected Due date, "YYYY-MM-DD" in Manila, or NULL while the Bill's Due
+	// day stands.
+	DueDate   *string
+	Status    string
+	Channel   string
+	CardName  *string
+	PaidAt    *time.Time
+	PaidBy    *int64
+	UpdatedAt time.Time
 }
 
 // TableName pins the table.

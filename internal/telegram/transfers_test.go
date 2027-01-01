@@ -60,7 +60,7 @@ func TestRecordingATransferFundsTheAccountsBills(t *testing.T) {
 	assert.Equal(t, prompt+100, sender.messages[sent].ReplyToMessageID, "it replies to the typed amount")
 	board := lastEdit(t, sender, 1).Text
 	assert.Contains(t, board, "⏳ BDO Home Loan · ₱16,639.31 · Sheena BDO")
-	assert.Contains(t, board, "? BDO JCB CC ••5994 · — · Sheena BDO · due 5", "an unknown amount still shows ?")
+	assert.Contains(t, board, "? BDO JCB CC ••5994 · — · Sheena BDO · due 5 next month", "an unknown amount still shows ?")
 	assert.Contains(t, board, "Sheena BDO: need ₱16,639.31 <i>(tentative, 2 unknown)</i> · "+
 		"sent ₱17,000.00 (+₱360.69) ⏳")
 }
