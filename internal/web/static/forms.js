@@ -7,3 +7,15 @@
   document.addEventListener('submit', () => disable(true));
   addEventListener('pageshow', () => disable(false));
 })();
+
+// A Bill names a card only while its Payment Channel is a card. Without this the field always
+// shows, and the server ignores it for the others.
+(() => {
+  const channel = document.getElementById('channel');
+  if (!channel) return;
+  const match = () => {
+    document.getElementById('card-field').hidden = channel.value !== 'charged_to_card';
+  };
+  channel.addEventListener('change', match);
+  addEventListener('pageshow', match);
+})();

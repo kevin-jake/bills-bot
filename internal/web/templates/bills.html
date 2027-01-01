@@ -1,0 +1,73 @@
+{{define "content"}}{{with .Data}}
+{{template "refused" .Error}}
+
+<div class="top">
+  <h1>Bills</h1>
+  <a href="/bills/new">Add a Bill</a>
+</div>
+
+{{range .Sections}}
+<section class="group" aria-labelledby="under-{{.ID}}">
+  <header><h2 id="under-{{.ID}}">{{.Name}}</h2></header>
+  <ul>
+    {{range .Rows}}
+    <li id="bill-{{.ID}}">{{template "bill-row" .}}</li>
+    {{end}}
+  </ul>
+</section>
+{{else}}
+<p class="empty">No Bills are on the list yet.</p>
+{{end}}
+
+<details class="group more"{{if .Error}} open{{end}}>
+  <summary>Sections</summary>
+  <div class="act">
+    <p class="hint">The history is subtotalled by Section, in this order.</p>
+    <ul>
+      {{range $i, $section := .AllSections}}
+      <li class="ordered" id="section-{{.ID}}">
+        <span>{{.Name}}</span>
+        {{if $i}}<form method="post" action="/sections/move">
+          <input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="to" value="up">
+          <button class="plain" aria-label="Move {{.Name}} up">↑</button>
+        </form>{{else}}<span></span>{{end}}
+        {{if lt $i $.Data.LastSection}}<form method="post" action="/sections/move">
+          <input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="to" value="down">
+          <button class="plain" aria-label="Move {{.Name}} down">↓</button>
+        </form>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    <form method="post" action="/sections">
+      <label for="name">New Section</label>
+      <div class="line">
+        <input id="name" name="name" value="{{.Typed}}" autocomplete="off" required>
+        <button class="plain">Add</button>
+      </div>
+    </form>
+  </div>
+</details>
+
+{{with .Archived}}
+<details class="group more">
+  <summary>Archived ({{len .}})</summary>
+  <ul class="act">
+    {{range .}}
+    <li class="archived" id="bill-{{.ID}}">
+      {{template "bill-row" .}}
+      <form method="post" action="/bills/{{.ID}}/restore"><button class="plain" aria-label="Restore {{.Name}}">Restore</button></form>
+    </li>
+    {{end}}
+  </ul>
+</details>
+{{end}}
+{{end}}{{end}}
+
+{{define "bill-row"}}<a class="row" href="/bills/{{.ID}}">
+      {{template "badge" .Badge}}
+      <div class="what">
+        <p class="name">{{.DisplayName}}</p>
+        <p class="when">{{.How}}</p>
+        {{if .AutoDebited}}<p class="pill">Auto-debited</p>{{end}}
+      </div>
+    </a>{{end}}

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -25,6 +26,8 @@ var files embed.FS
 
 // pages holds each page parsed together with the layout it sits in.
 var pages = map[string]*template.Template{
+	"bill":     parsePage("bill"),
+	"bills":    parsePage("bills"),
 	"board":    parsePage("board"),
 	"login":    parsePage("login"),
 	"message":  parsePage("message"),
@@ -64,14 +67,16 @@ type server struct {
 	tracker      *tracker.Tracker
 	now          func() time.Time
 	cookieSecure bool
+	logos        logoDir
 	logins       limiter
 }
 
 // New returns the web server, ready to listen on cfg.ListenAddr.
 func New(cfg *config.Config, tr *tracker.Tracker) *http.Server {
 	return &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           newHandler(tr, time.Now, cfg.CookieSecure),
+		Addr: cfg.ListenAddr,
+		Handler: newHandler(tr, time.Now, cfg.CookieSecure,
+			logoDir(filepath.Join(filepath.Dir(cfg.DBPath), "logos"))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -79,8 +84,8 @@ func New(cfg *config.Config, tr *tracker.Tracker) *http.Server {
 	}
 }
 
-func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool) http.Handler {
-	s := &server{tracker: tr, now: now, cookieSecure: cookieSecure}
+func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, logos logoDir) http.Handler {
+	s := &server{tracker: tr, now: now, cookieSecure: cookieSecure, logos: logos}
 
 	signedIn := http.NewServeMux()
 	signedIn.HandleFunc("GET /{$}", s.currentBoard)
@@ -95,6 +100,19 @@ func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool) ht
 	signedIn.HandleFunc("GET /cycle/{month}/transfer/{channel}", s.transfer)
 	signedIn.HandleFunc("POST /cycle/{month}/transfer/{channel}", s.changeTransfer(s.recordTransfer))
 	signedIn.HandleFunc("POST /cycle/{month}/transfer/{channel}/undo", s.changeTransfer(s.undoTransfer))
+	signedIn.HandleFunc("GET /bills", s.bills)
+	signedIn.HandleFunc("POST /bills", s.addBill)
+	signedIn.HandleFunc("GET /bills/new", s.bill)
+	signedIn.HandleFunc("GET /bills/{id}", s.bill)
+	signedIn.HandleFunc("POST /bills/{id}", s.changeBill(s.editBill, "/bills#bill-%d"))
+	signedIn.HandleFunc("POST /bills/{id}/move", s.changeBill(s.moveBill, "/bills/%d#order"))
+	signedIn.HandleFunc("POST /bills/{id}/archive", s.changeBill(s.archiveBill, "/bills#bill-%d"))
+	signedIn.HandleFunc("POST /bills/{id}/restore", s.changeBill(s.restoreBill, "/bills#bill-%d"))
+	signedIn.HandleFunc("GET /bills/{id}/logo", s.logo)
+	signedIn.HandleFunc("POST /bills/{id}/logo", s.changeBill(s.saveLogo, "/bills/%d"))
+	signedIn.HandleFunc("POST /bills/{id}/logo/remove", s.changeBill(s.removeLogo, "/bills/%d"))
+	signedIn.HandleFunc("POST /sections", s.addSection)
+	signedIn.HandleFunc("POST /sections/move", s.moveSection)
 	signedIn.HandleFunc("POST /logout", s.signOut)
 
 	public := http.NewServeMux()

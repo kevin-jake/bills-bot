@@ -2,6 +2,9 @@
 
 {{- define "status"}}{{if .Paid}}Paid{{else if eq .Status "funded"}}Funded{{else}}Due{{end}}{{end}}
 
+{{- define "badge"}}{{if .Logo}}<img class="badge logo" src="{{.Logo}}" alt="" width="40" height="40">
+  {{- else}}<span class="badge tint-{{.Tint}}" aria-hidden="true">{{.Initial}}</span>{{end}}{{end}}
+
 {{- define "refused"}}{{with .}}<p class="refused" role="alert">{{.}}</p>{{end}}{{end}}
 
 {{- define "open-month"}}<form method="post" action="/cycle">
@@ -25,6 +28,7 @@
   {{if .User}}
   <nav aria-label="Main">
     <a href="/"{{if eq .Page "board"}} aria-current="page"{{end}}>Board</a>
+    <a href="/bills"{{if eq .Page "bills"}} aria-current="page"{{end}}>Bills</a>
   </nav>
   {{end}}
   <button type="button" class="quiet icon" data-theme-toggle aria-label="Switch between light and dark">

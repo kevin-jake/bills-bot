@@ -251,6 +251,16 @@ func (t *Tracker) changePayable(actor Actor, payableID int64, action string, all
 		}); err != nil {
 			return err
 		}
+		if before.Paid() && !after.Paid() {
+			// While it was Paid it kept its Payment Channel, and the Bill may have moved since.
+			bill, err := storage.FindBill(tx, after.BillID)
+			if err != nil {
+				return err
+			}
+			if after, err = followBill(tx, actor, after, bill); err != nil {
+				return err
+			}
+		}
 
 		change = Change{Before: before, After: after}
 		change.Snap, change.Closed, change.Reopened, err = settleCycle(tx, actor, after.CycleID)

@@ -92,6 +92,7 @@ func DueDate(month Month, day int) time.Time {
 // shown straight back to whoever typed it.
 var (
 	ErrNameRequired     = errors.New("a name is required")
+	ErrChannelInvalid   = errors.New("that is not a payment channel")
 	ErrCardNameRequired = errors.New("a bill charged to a card needs the card's name")
 	ErrCardNameUnwanted = errors.New("only a bill charged to a card carries a card name")
 	ErrLast4Invalid     = errors.New("a card's last four digits are four numbers, like 7577")
@@ -125,7 +126,7 @@ func ValidateBill(name string, channel Channel, cardName string) error {
 		return ErrNameRequired
 	}
 	if !channel.Valid() {
-		return fmt.Errorf("%q is not a payment channel", channel)
+		return fmt.Errorf("%w: %q", ErrChannelInvalid, channel)
 	}
 	hasCard := strings.TrimSpace(cardName) != ""
 	if channel.RequiresCard() && !hasCard {

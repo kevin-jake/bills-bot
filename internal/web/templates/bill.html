@@ -1,0 +1,118 @@
+{{define "content"}}{{with .Data}}
+<a class="back" href="/bills{{if .Bill.ID}}#bill-{{.Bill.ID}}{{end}}">‹ Bills</a>
+
+{{template "refused" .Error}}
+
+{{if .Bill.Archived}}
+<section class="group">
+  <header class="named">
+    {{template "badge" .Badge}}
+    <h1>{{.Bill.DisplayName}}</h1>
+  </header>
+  <dl class="facts">
+    <div><dt>Section</dt><dd>{{.Section}}</dd></div>
+    <div><dt>Who pays</dt><dd>{{.Payer}}{{if .Bill.AutoDebited}} <small>Auto-debited</small>{{end}}</dd></div>
+    <div><dt>Due day</dt><dd>{{with .Bill.DueDay}}{{.}}{{if $.Data.Bill.DueNextMonth}} <small>in the month after its Cycle</small>{{end}}{{else}}none{{end}}</dd></div>
+  </dl>
+  <p class="closed">This Bill is archived. Restore it to change anything.</p>
+</section>
+
+<section class="group act">
+  <form method="post" action="/bills/{{.Bill.ID}}/restore">
+    <button aria-describedby="restore-hint">Restore</button>
+    <p class="hint" id="restore-hint">It goes back on the list and on the Board of every open month.</p>
+  </form>
+</section>
+{{else}}
+<section class="group">
+  {{if .Bill.ID}}
+  <header class="named">
+    {{template "badge" .Badge}}
+    <h1>{{.Bill.DisplayName}}</h1>
+  </header>
+  {{else}}
+  <header><h1>Add a Bill</h1></header>
+  {{end}}
+  <div class="act">
+  <form class="fields" method="post" action="/bills{{if .Bill.ID}}/{{.Bill.ID}}{{end}}">
+    <div>
+      <label for="name">Name</label>
+      <input id="name" name="name" value="{{.Form.Name}}" autocomplete="off" required>
+    </div>
+    <div>
+      <label for="section">Section</label>
+      <select id="section" name="section" required>
+        {{if not .Form.Section}}<option value="">Choose a Section</option>{{end}}
+        {{range .Sections}}<option{{if eq .Name $.Data.Form.Section}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </div>
+    <div>
+      <label for="channel">Payment Channel</label>
+      <select id="channel" name="channel" required{{if .Bill.ID}} aria-describedby="channel-hint"{{end}}>
+        {{if not .Form.Channel}}<option value="">Choose who pays, and from where</option>{{end}}
+        {{range .Channels}}<option value="{{.Channel}}"{{if eq .Channel $.Data.Form.Channel}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      {{if .Bill.ID}}<p class="hint" id="channel-hint">Unpaid Payables move with the Bill. Paid ones keep the Payment Channel they were paid through.</p>{{end}}
+    </div>
+    <div id="card-field">
+      <label for="card">Card it is charged to</label>
+      <select id="card" name="card" aria-describedby="card-hint">
+        <option value="">Choose a card</option>
+        {{range .Cards}}<option{{if eq . $.Data.Form.CardName}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <p class="hint" id="card-hint">Only for a Bill charged to a card.</p>
+    </div>
+    <div>
+      <label for="due-day">Due day</label>
+      <input id="due-day" name="due-day" value="{{.Form.Day}}" inputmode="numeric" autocomplete="off" maxlength="2" aria-describedby="due-day-hint">
+      <p class="hint" id="due-day-hint">1 to 31, or empty when it has no usual day.</p>
+      <label class="tick"><input type="checkbox" name="next-month" value="1"{{if .Form.DueNextMonth}} checked{{end}}> Due in the month after its Cycle</label>
+    </div>
+    <div>
+      <label for="last4">Card digits</label>
+      <input id="last4" name="last4" value="{{.Form.CardLast4}}" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="last4-hint">
+      <p class="hint" id="last4-hint">The last four, when the Bill is itself a card.</p>
+    </div>
+    <div>
+      <label class="tick"><input type="checkbox" name="auto-debited" value="1"{{if .Form.AutoDebited}} checked{{end}} aria-describedby="auto-debited-hint"> Auto-debited</label>
+      <p class="hint" id="auto-debited-hint">The bank collects it by itself. The household only sends the Relay.</p>
+    </div>
+    <button>{{if .Bill.ID}}Save{{else}}Add{{end}}</button>
+  </form>
+  </div>
+</section>
+
+{{if .Bill.ID}}
+<section class="group act">
+  <form method="post" action="/bills/{{.Bill.ID}}/logo" enctype="multipart/form-data">
+    <label for="logo">Logo</label>
+    <div class="line">
+      <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="logo-hint">
+      <button class="plain">Upload</button>
+    </div>
+    <p class="hint" id="logo-hint">A PNG, JPEG, WebP or GIF image of up to 2 MB.</p>
+  </form>
+  {{if .Badge.Logo}}
+  <form method="post" action="/bills/{{.Bill.ID}}/logo/remove"><button class="plain">Remove the logo</button></form>
+  {{end}}
+</section>
+
+{{if gt .Listed 1}}
+<section class="group act" id="order">
+  <p>{{.Place}} of {{.Listed}} under {{.Section}}</p>
+  <div class="pair">
+    {{if gt .Place 1}}<form method="post" action="/bills/{{.Bill.ID}}/move"><input type="hidden" name="to" value="up"><button class="plain">Move up</button></form>{{end}}
+    {{if lt .Place .Listed}}<form method="post" action="/bills/{{.Bill.ID}}/move"><input type="hidden" name="to" value="down"><button class="plain">Move down</button></form>{{end}}
+  </div>
+</section>
+{{end}}
+
+<section class="group act">
+  <form method="post" action="/bills/{{.Bill.ID}}/archive">
+    <button class="plain" aria-describedby="archive-hint">Archive</button>
+    <p class="hint" id="archive-hint">It leaves the list, and its unpaid lines leave the Board. What was Paid stays in the history, and it can be restored.</p>
+  </form>
+</section>
+{{end}}
+{{end}}
+{{end}}{{end}}

@@ -33,7 +33,7 @@
   <ul>
     {{range .Rows}}
     <li id="payable-{{.ID}}"><a class="row{{if .Paid}} paid{{end}}{{if .Overdue}} overdue{{end}}" href="/payable/{{.ID}}">
-      <span class="badge tint-{{.Tint}}" aria-hidden="true">{{.Initial}}</span>
+      {{template "badge" .Badge}}
       <div class="what">
         <p class="name">{{.DisplayName}}</p>
         <p class="when">{{.When}}</p>

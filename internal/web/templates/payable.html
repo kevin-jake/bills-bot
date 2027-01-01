@@ -4,7 +4,8 @@
 {{template "refused" .Error}}
 
 <section class="group">
-  <header>
+  <header class="named">
+    {{template "badge" .Badge}}
     <h1>{{.DisplayName}}</h1>
     <p class="total">{{if .AmountKnown}}{{pesos .AmountCents}}{{else}}<span class="unknown">unknown</span>{{end}}</p>
   </header>

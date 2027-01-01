@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ type app struct {
 	tracker *tracker.Tracker
 	db      *gorm.DB
 	now     time.Time
+	logos   logoDir
 	cookie  *http.Cookie
 }
 
@@ -36,8 +38,9 @@ func newApp(t *testing.T) *app {
 	db := storagetest.Open(t)
 	require.NoError(t, storage.CreateUser(db, &storage.User{Name: "Kevin", PasswordHash: cheapHash}))
 	a := &app{t: t, tracker: tracker.New(db), db: db,
-		now: time.Date(2027, time.January, 1, 9, 0, 0, 0, domain.Manila)}
-	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, true)
+		now:   time.Date(2027, time.January, 1, 9, 0, 0, 0, domain.Manila),
+		logos: logoDir(filepath.Join(t.TempDir(), "logos"))}
+	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, true, a.logos)
 	return a
 }
 
@@ -109,7 +112,7 @@ func TestLoginSetsASessionCookieAndOpensTheBoard(t *testing.T) {
 	a.cookie = cookie
 	assert.Equal(t, http.StatusOK, a.do("GET", "/", nil).Code)
 
-	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, false)
+	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, false, a.logos)
 	assert.False(t, a.login("correct horse").Result().Cookies()[0].Secure, "COOKIE_SECURE=false")
 }
 

@@ -3,6 +3,7 @@ package tracker
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -40,17 +41,40 @@ type BillChange struct {
 	Charges int
 }
 
+// billStep is one kind of change to a Bill: what it does, and the event it leaves. Every
+// change to the standing list is one, and EditBill is several.
+type billStep struct {
+	action string
+	apply  func(tx *gorm.DB, actor Actor, row *storage.Bill, change *BillChange) error
+}
+
+// EditBill makes a Bill what spec says, in one go: a refusal of any part leaves all of it as it
+// was. Each part that differs leaves the event its own method would, and the rest leave none.
+func (t *Tracker) EditBill(actor Actor, billID int64, spec BillSpec) (BillChange, error) {
+	return t.changeBill(actor, billID,
+		rename(spec.Name),
+		moveToSection(spec.Section),
+		changeChannel(spec.Channel, spec.CardName),
+		setCardLast4(spec.CardLast4),
+		setDueDay(spec.DueDay, &spec.DueNextMonth),
+		setAutoDebited(spec.AutoDebited),
+	)
+}
+
 // RenameBill gives a Bill a new name. The name is read live wherever a Payable is shown,
 // so every month renames with it — including the months already settled, which is what
 // the household wants: the thing being paid did not change, only what it is called.
 func (t *Tracker) RenameBill(actor Actor, billID int64, name string) (BillChange, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return BillChange{}, domain.ErrNameRequired
-	}
+	return t.changeBill(actor, billID, rename(name))
+}
 
-	return t.changeBill(actor, billID, "bill.rename",
-		func(tx *gorm.DB, row *storage.Bill, change *BillChange) error {
+func rename(name string) billStep {
+	name = strings.TrimSpace(name)
+	return billStep{"bill.rename",
+		func(tx *gorm.DB, _ Actor, row *storage.Bill, change *BillChange) error {
+			if name == "" {
+				return domain.ErrNameRequired
+			}
 			taken, err := storage.FindActiveBillByName(tx, name)
 			if err != nil {
 				return err
@@ -61,7 +85,7 @@ func (t *Tracker) RenameBill(actor Actor, billID int64, name string) (BillChange
 
 			was := row.Name
 			row.Name = name
-			if strings.EqualFold(was, name) {
+			if was == name {
 				return nil
 			}
 			// A Bill charged to a card names that card by name, in the standing list and
@@ -69,25 +93,29 @@ func (t *Tracker) RenameBill(actor Actor, billID int64, name string) (BillChange
 			// points at a card that is gone.
 			change.Charges, err = storage.RenameCardName(tx, was, name)
 			return err
-		})
+		}}
 }
 
 // SetBillAliases records the other names a Bill answers to, which is what lets a typed
 // shortcut find it by whatever it is actually called in the house. An empty list clears
 // them.
 func (t *Tracker) SetBillAliases(actor Actor, billID int64, aliases []string) (BillChange, error) {
-	return t.changeBill(actor, billID, "bill.alias",
-		func(_ *gorm.DB, row *storage.Bill, _ *BillChange) error {
+	return t.changeBill(actor, billID, billStep{"bill.alias",
+		func(_ *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
 			row.Aliases = domain.JoinAliases(aliases)
 			return nil
-		})
+		}})
 }
 
 // MoveBill lists a Bill under a different Section, at the end of it. The Section is read
 // live like the name, so the Board regroups the Bill in every month at once.
 func (t *Tracker) MoveBill(actor Actor, billID int64, sectionName string) (BillChange, error) {
-	return t.changeBill(actor, billID, "bill.move_section",
-		func(tx *gorm.DB, row *storage.Bill, _ *BillChange) error {
+	return t.changeBill(actor, billID, moveToSection(sectionName))
+}
+
+func moveToSection(sectionName string) billStep {
+	return billStep{"bill.move_section",
+		func(tx *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
 			section, err := storage.FindSectionByName(tx, sectionName)
 			if err != nil {
 				return err
@@ -104,114 +132,119 @@ func (t *Tracker) MoveBill(actor Actor, billID int64, sectionName string) (BillC
 			}
 			row.SectionID, row.DisplayOrder = section.ID, order
 			return nil
-		})
+		}}
 }
 
 // SetBillChannel changes who pays a Bill and out of which account. Unlike the name, the
 // channel is a snapshot on each Payable, because which account settled a bill last March
-// is a fact about March; so only the open months follow the change, and each of their
-// Payables is refitted to the Transfers of the account it has just moved to. Anything
-// already paid keeps its channel and stays paid.
+// is a fact about March; so only the unpaid Payables follow the change, each refitted to
+// the Transfers of the account it has just moved to. Paid ones keep theirs.
 func (t *Tracker) SetBillChannel(actor Actor, billID int64, channel domain.Channel, cardName string) (BillChange, error) {
-	cardName = strings.TrimSpace(cardName)
+	return t.changeBill(actor, billID, changeChannel(channel, cardName))
+}
 
-	return t.changeBill(actor, billID, "bill.change_channel",
-		func(tx *gorm.DB, row *storage.Bill, _ *BillChange) error {
+func changeChannel(channel domain.Channel, cardName string) billStep {
+	cardName = strings.TrimSpace(cardName)
+	return billStep{"bill.change_channel",
+		func(tx *gorm.DB, actor Actor, row *storage.Bill, _ *BillChange) error {
 			if err := domain.ValidateBill(row.Name, channel, cardName); err != nil {
 				return err
 			}
-			row.Channel = string(channel)
-			row.CardName = nil
-			if cardName != "" {
-				row.CardName = &cardName
-			}
-			return repointPayables(tx, actor, row)
-		})
-}
+			row.Channel, row.CardName = string(channel), orNull(cardName)
 
-// repointPayables moves a Bill's unsettled Payables onto the Bill's new channel. The
-// events it leaves are not payable.* events, so a bill's Undo passes over them: Undo takes
-// back what someone did to that bill, not where the household decided to pay it from.
-func repointPayables(tx *gorm.DB, actor Actor, row *storage.Bill) error {
-	payables, err := storage.OpenPayablesForBill(tx, row.ID)
-	if err != nil {
-		return err
-	}
-	channel := domain.Channel(row.Channel)
-
-	for _, p := range payables {
-		before := p
-		if domain.Status(p.Status) != domain.StatusPaid {
-			transfer, err := storage.FindTransfer(tx, p.CycleID, row.Channel)
+			unpaid, err := unpaidOpenPayables(tx, row.ID)
 			if err != nil {
 				return err
 			}
-			p.Status = string(domain.UnpaidStatus(channel, transfer != nil))
-		}
-		p.Channel, p.CardName = row.Channel, row.CardName
-		if err := storage.SetPayableChannel(tx, p.ID, p.Channel, p.CardName, p.Status); err != nil {
-			return err
-		}
-		if err := appendEvent(tx, actor, "bill.repoint", event{
-			before:    channelState(before),
-			after:     channelState(p),
-			cycleID:   &p.CycleID,
-			billID:    &p.BillID,
-			payableID: &p.ID,
-		}); err != nil {
-			return err
-		}
+			for _, p := range unpaid {
+				line := toDomainPayable(storage.PayableLine{Payable: p, BillName: row.Name})
+				if _, err := followBill(tx, actor, line, row); err != nil {
+					return err
+				}
+			}
+			return nil
+		}}
+}
+
+// followBill moves an unpaid Payable onto its Bill's Payment Channel, if it is not there. The
+// event it leaves is not a payable.* event, so a bill's Undo passes over it: Undo takes
+// back what someone did to that bill, not where the household decided to pay it from.
+func followBill(tx *gorm.DB, actor Actor, p domain.Payable, bill *storage.Bill) (domain.Payable, error) {
+	moved := p
+	moved.Channel, moved.CardName = domain.Channel(bill.Channel), toDomainBill(*bill).CardName
+	if moved.Channel == p.Channel && moved.CardName == p.CardName {
+		return p, nil
 	}
-	return nil
+	sent, err := transferSent(tx, moved)
+	if err != nil {
+		return p, err
+	}
+	moved = domain.FitToTransfers(moved, sent)
+	if err := storage.SetPayableChannel(tx, p.ID, bill.Channel, bill.CardName, string(moved.Status)); err != nil {
+		return p, err
+	}
+	return moved, appendEvent(tx, actor, "bill.repoint", event{
+		before:    channelState(p),
+		after:     channelState(moved),
+		cycleID:   &p.CycleID,
+		billID:    &p.BillID,
+		payableID: &p.ID,
+	})
 }
 
 // channelState is what a bill.repoint event records: where a Payable is paid from and
 // where that leaves it.
-func channelState(p storage.Payable) map[string]any {
-	return map[string]any{"channel": p.Channel, "card_name": p.CardName, "status": p.Status}
+func channelState(p domain.Payable) map[string]any {
+	return map[string]any{"channel": p.Channel, "card_name": orNull(p.CardName), "status": p.Status}
 }
 
 // SetCardLast4 records the four digits printed on a card, or clears them with "". They are
 // read live wherever the Bill is shown, so a card reissued with new digits shows them on
 // past months too.
 func (t *Tracker) SetCardLast4(actor Actor, billID int64, last4 string) (BillChange, error) {
-	last4 = strings.TrimSpace(last4)
-	if err := domain.ValidateCardLast4(last4); err != nil {
-		return BillChange{}, err
-	}
+	return t.changeBill(actor, billID, setCardLast4(last4))
+}
 
-	return t.changeBill(actor, billID, "bill.card_last4",
-		func(_ *gorm.DB, row *storage.Bill, _ *BillChange) error {
-			row.CardLast4 = nil
-			if last4 != "" {
-				row.CardLast4 = &last4
-			}
-			return nil
-		})
+func setCardLast4(last4 string) billStep {
+	last4 = strings.TrimSpace(last4)
+	return billStep{"bill.card_last4",
+		func(_ *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
+			row.CardLast4 = orNull(last4)
+			return domain.ValidateCardLast4(last4)
+		}}
 }
 
 // SetDueDay records the day of the month a Bill falls due, or clears it with 0.
 func (t *Tracker) SetDueDay(actor Actor, billID int64, day int) (BillChange, error) {
-	if err := domain.ValidateDueDay(day); err != nil {
-		return BillChange{}, err
-	}
+	return t.changeBill(actor, billID, setDueDay(day, nil))
+}
 
-	return t.changeBill(actor, billID, "bill.due_day",
-		func(_ *gorm.DB, row *storage.Bill, _ *BillChange) error {
-			row.DueDay = nil
-			if day != 0 {
-				row.DueDay = &day
+// setDueDay leaves which month the day falls in as it is when nextMonth is nil.
+func setDueDay(day int, nextMonth *bool) billStep {
+	return billStep{"bill.due_day",
+		func(_ *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
+			row.DueDay = orNull(day)
+			if nextMonth != nil {
+				row.DueNextMonth = *nextMonth
 			}
+			return domain.ValidateDueDay(day)
+		}}
+}
+
+func setAutoDebited(autoDebited bool) billStep {
+	return billStep{"bill.auto_debited",
+		func(_ *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
+			row.AutoDebited = autoDebited
 			return nil
-		})
+		}}
 }
 
 // ReorderBill moves a Bill up or down within its Section, renumbering the Section so that
 // the order has no gaps left to trip over. The Board reads the order live, so every month
 // shifts at once.
 func (t *Tracker) ReorderBill(actor Actor, billID int64, to domain.Placement) (BillChange, error) {
-	return t.changeBill(actor, billID, "bill.reorder",
-		func(tx *gorm.DB, row *storage.Bill, _ *BillChange) error {
+	return t.changeBill(actor, billID, billStep{"bill.reorder",
+		func(tx *gorm.DB, _ Actor, row *storage.Bill, _ *BillChange) error {
 			listed, err := storage.ListSectionBills(tx, row.SectionID)
 			if err != nil {
 				return err
@@ -235,7 +268,7 @@ func (t *Tracker) ReorderBill(actor Actor, billID int64, to domain.Placement) (B
 				}
 			}
 			return nil
-		})
+		}})
 }
 
 func indexOfBill(bills []storage.Bill, id int64) int {
@@ -257,8 +290,8 @@ func indexOfBill(bills []storage.Bill, id int64) int {
 // off, and keeping it is what lets a restore hand back the figure that was already
 // entered rather than ask for it again.
 func (t *Tracker) ArchiveBill(actor Actor, billID int64) (BillChange, error) {
-	return t.changeBill(actor, billID, "bill.archive",
-		func(tx *gorm.DB, row *storage.Bill, change *BillChange) error {
+	return t.changeBill(actor, billID, billStep{"bill.archive",
+		func(tx *gorm.DB, actor Actor, row *storage.Bill, change *BillChange) error {
 			withdrawn, err := unpaidOpenPayables(tx, row.ID)
 			if err != nil {
 				return err
@@ -279,7 +312,7 @@ func (t *Tracker) ArchiveBill(actor Actor, billID int64) (BillChange, error) {
 			archivedAt := time.Now().UTC()
 			row.ArchivedAt = &archivedAt
 			return nil
-		})
+		}})
 }
 
 // RestoreBill puts an archived Bill back on the standing list. The lines archiving
@@ -288,8 +321,8 @@ func (t *Tracker) ArchiveBill(actor Actor, billID int64) (BillChange, error) {
 // would. A month that closed only because its line was withdrawn owes something again,
 // so it is reopened.
 func (t *Tracker) RestoreBill(actor Actor, billID int64) (BillChange, error) {
-	return t.changeBill(actor, billID, "bill.restore",
-		func(tx *gorm.DB, row *storage.Bill, change *BillChange) error {
+	return t.changeBill(actor, billID, billStep{"bill.restore",
+		func(tx *gorm.DB, actor Actor, row *storage.Bill, change *BillChange) error {
 			taken, err := storage.FindActiveBillByName(tx, row.Name)
 			if err != nil {
 				return err
@@ -334,7 +367,7 @@ func (t *Tracker) RestoreBill(actor Actor, billID int64) (BillChange, error) {
 				change.Lines++
 			}
 			return nil
-		})
+		}})
 }
 
 // unpaidOpenPayables are a Bill's lines in months still open that nobody has settled:
@@ -354,16 +387,17 @@ func unpaidOpenPayables(tx *gorm.DB, billID int64) ([]storage.Payable, error) {
 }
 
 // changeBill is the shape every change to the standing list shares: read the Bill, apply
-// the change and whatever it reaches into, write it, leave an event, then settle the open
-// Cycles, since a change to the list can be the thing that finishes a month.
+// each step and whatever it reaches into, write it, leave an event for each step that
+// changed something, then settle the open Cycles, since a change to the list can be the
+// thing that finishes a month.
 //
 // An archived Bill is refused, apart from the restore that brings it back: it is kept for
 // what it says about the months it was paid in, and editing it would rewrite those.
-func (t *Tracker) changeBill(actor Actor, billID int64, action string,
-	apply func(tx *gorm.DB, row *storage.Bill, change *BillChange) error) (BillChange, error) {
+func (t *Tracker) changeBill(actor Actor, billID int64, steps ...billStep) (BillChange, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
+	restoring := steps[0].action == "bill.restore"
 	var change BillChange
 	err := t.db.Transaction(func(tx *gorm.DB) error {
 		row, err := storage.FindBill(tx, billID)
@@ -374,20 +408,32 @@ func (t *Tracker) changeBill(actor Actor, billID int64, action string,
 			return fmt.Errorf("%w: %d", ErrBillUnknown, billID)
 		}
 		switch {
-		case row.Archived() && action != "bill.restore":
+		case row.Archived() && !restoring:
 			return fmt.Errorf("%w: %s", ErrBillArchived, row.Name)
-		case !row.Archived() && action == "bill.restore":
+		case !row.Archived() && restoring:
 			return fmt.Errorf("%w: %s", ErrBillActive, row.Name)
 		}
 		change.Before = toDomainBill(*row)
 
-		if err := apply(tx, row, &change); err != nil {
-			return err
+		change.After = change.Before
+		for _, step := range steps {
+			before := change.After
+			if err := step.apply(tx, actor, row, &change); err != nil {
+				return err
+			}
+			change.After = toDomainBill(*row)
+			if reflect.DeepEqual(before, change.After) {
+				continue
+			}
+			if err := storage.UpdateBill(tx, row); err != nil {
+				return err
+			}
+			if err := appendEvent(tx, actor, step.action, event{
+				before: before, after: change.After, billID: &row.ID,
+			}); err != nil {
+				return err
+			}
 		}
-		if err := storage.UpdateBill(tx, row); err != nil {
-			return err
-		}
-		change.After = toDomainBill(*row)
 
 		section, err := storage.FindSection(tx, row.SectionID)
 		if err != nil {
@@ -397,16 +443,11 @@ func (t *Tracker) changeBill(actor Actor, billID int64, action string,
 			change.Section = section.Name
 		}
 
-		if err := appendEvent(tx, actor, action, event{
-			before: change.Before, after: change.After, billID: &row.ID,
-		}); err != nil {
-			return err
-		}
 		// Only a restore can change what an already closed month owes, by handing back a
 		// line that was withdrawn from it. Every other change reaches the open months
 		// alone, so there is nothing to re-settle beyond them.
 		var held []int64
-		if action == "bill.restore" {
+		if restoring {
 			if held, err = storage.CyclesWithBill(tx, row.ID); err != nil {
 				return err
 			}

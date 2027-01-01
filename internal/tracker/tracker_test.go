@@ -184,6 +184,23 @@ func TestAddBillChargedToACardKeepsTheCardName(t *testing.T) {
 	assert.Equal(t, "→ BPI Visa CC", added.ChannelLabel())
 }
 
+func TestAddBillTakesEverythingAtOnce(t *testing.T) {
+	tr, db := newTracker(t)
+	openSeptember(t, tr)
+
+	added, err := tr.AddBill(kevin, tracker.BillSpec{
+		Name: "New Card", Section: "BDO", Channel: domain.SheenaBDO,
+		CardLast4: " 1234 ", DueDay: 31, DueNextMonth: true, AutoDebited: true,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "1234", added.CardLast4)
+	assert.Equal(t, "due 31 next month", added.DueLabel())
+	assert.True(t, added.AutoDebited)
+	assert.Equal(t, added, billNamed(t, tr, "New Card"), "it reads back as it was added")
+	assert.Equal(t, []string{"bill.add"}, actionsFor(t, db, added.ID))
+}
+
 func TestAddBillRefusals(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -217,6 +234,16 @@ func TestAddBillRefusals(t *testing.T) {
 				Channel: domain.KevinDirect, CardName: "BPI Visa CC",
 			},
 			domain.ErrCardNameUnwanted,
+		},
+		{
+			"digits that are not four numbers",
+			tracker.BillSpec{Name: "Netflix", Section: "Utilities", Channel: domain.KevinDirect, CardLast4: "12a4"},
+			domain.ErrLast4Invalid,
+		},
+		{
+			"a due day no month has",
+			tracker.BillSpec{Name: "Netflix", Section: "Utilities", Channel: domain.KevinDirect, DueDay: 32},
+			domain.ErrDueDayInvalid,
 		},
 	}
 	for _, tt := range tests {

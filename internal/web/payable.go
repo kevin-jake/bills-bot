@@ -23,15 +23,19 @@ func mistake(err error) int {
 	for status, causes := range map[int][]error{
 		http.StatusNotFound: {
 			domain.ErrMonthInvalid, tracker.ErrCycleUnknown, tracker.ErrPayableUnknown,
-			tracker.ErrNotSheenaChannel, tracker.ErrChannelUnused,
+			tracker.ErrNotSheenaChannel, tracker.ErrChannelUnused, tracker.ErrBillUnknown,
 		},
 		http.StatusConflict: {
 			domain.ErrAmountUnknown, domain.ErrAlreadyPaid, tracker.ErrCycleClosed,
 			tracker.ErrNothingToUndo, tracker.ErrChangedSince, tracker.ErrTransferUnknown,
+			tracker.ErrBillExists, tracker.ErrSectionExists, tracker.ErrBillArchived, tracker.ErrBillActive,
 		},
 		http.StatusUnprocessableEntity: {
 			domain.ErrAmountInvalid, domain.ErrAmountNegative, domain.ErrTransferEmpty,
 			domain.ErrDueDateImplausible, errNotADate,
+			domain.ErrNameRequired, domain.ErrChannelInvalid, domain.ErrCardNameRequired, domain.ErrLast4Invalid,
+			domain.ErrDueDayInvalid, domain.ErrPlacementInvalid, tracker.ErrSectionUnknown,
+			errCardUnknown, errNoLogo, errLogoType, errLogoSize,
 		},
 	} {
 		for _, cause := range causes {
@@ -144,11 +148,16 @@ func (s *server) newPayablePage(r *http.Request) (payablePage, error) {
 		return payablePage{}, err
 	}
 
+	logos, err := s.logos.all()
+	if err != nil {
+		return payablePage{}, err
+	}
+
 	month := snap.Cycle.Month
 	usual := p
 	usual.CorrectedDueDate = time.Time{}
 	page := payablePage{
-		boardRow: newBoardRow(p, month, s.now()),
+		boardRow: newBoardRow(p, month, logos, s.now()),
 		Month:    month,
 		Closed:   snap.Cycle.Closed(),
 		Account:  accountName(p.Channel),

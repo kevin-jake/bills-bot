@@ -84,6 +84,19 @@ func (t *Tracker) BillList() ([]SectionBills, error) {
 	return grouped, nil
 }
 
+// Sections returns every Section in display order, those with no Bills included.
+func (t *Tracker) Sections() ([]domain.Section, error) {
+	rows, err := storage.ListSections(t.db)
+	if err != nil {
+		return nil, err
+	}
+	sections := make([]domain.Section, len(rows))
+	for i, row := range rows {
+		sections[i] = toDomainSection(row)
+	}
+	return sections, nil
+}
+
 // AddSection appends a Section to the end of the display order.
 func (t *Tracker) AddSection(actor Actor, name string) (domain.Section, error) {
 	t.mu.Lock()
@@ -128,6 +141,11 @@ type BillSpec struct {
 	Section  string
 	Channel  domain.Channel
 	CardName string
+	// CardLast4, DueDay and DueNextMonth are as in domain.Bill, where empty and 0 mean none.
+	CardLast4    string
+	DueDay       int
+	DueNextMonth bool
+	AutoDebited  bool
 }
 
 // AddBill adds a Bill to the end of its Section on the standing list, and gives it a due
@@ -139,7 +157,14 @@ func (t *Tracker) AddBill(actor Actor, spec BillSpec) (domain.Bill, error) {
 
 	name := strings.TrimSpace(spec.Name)
 	cardName := strings.TrimSpace(spec.CardName)
+	last4 := strings.TrimSpace(spec.CardLast4)
 	if err := domain.ValidateBill(name, spec.Channel, cardName); err != nil {
+		return domain.Bill{}, err
+	}
+	if err := domain.ValidateCardLast4(last4); err != nil {
+		return domain.Bill{}, err
+	}
+	if err := domain.ValidateDueDay(spec.DueDay); err != nil {
 		return domain.Bill{}, err
 	}
 
@@ -171,10 +196,12 @@ func (t *Tracker) AddBill(actor Actor, spec BillSpec) (domain.Bill, error) {
 			Name:         name,
 			SectionID:    section.ID,
 			Channel:      string(spec.Channel),
+			CardName:     orNull(cardName),
+			CardLast4:    orNull(last4),
+			DueDay:       orNull(spec.DueDay),
+			DueNextMonth: spec.DueNextMonth,
+			AutoDebited:  spec.AutoDebited,
 			DisplayOrder: order,
-		}
-		if cardName != "" {
-			row.CardName = &cardName
 		}
 		if err := storage.CreateBill(tx, &row); err != nil {
 			return err
@@ -243,6 +270,15 @@ func encodeJSON(value any) *string {
 	}
 	text := string(encoded)
 	return &text
+}
+
+// orNull is how a value the domain leaves empty is stored: NULL, not "" or 0.
+func orNull[T comparable](value T) *T {
+	var empty T
+	if value == empty {
+		return nil
+	}
+	return &value
 }
 
 func toDomainSection(row storage.Section) domain.Section {

@@ -35,10 +35,8 @@ type boardGroup struct {
 // boardRow is a Payable with what the page works out from today's date.
 type boardRow struct {
 	domain.Payable
-	Initial string
-	// Tint picks one of the badge colours in app.css.
-	Tint int64
-	When string
+	Badge badge
+	When  string
 	// Near says how far off the Due date is, while that matters.
 	Near    string
 	Overdue bool
@@ -120,12 +118,17 @@ func (s *server) showBoard(w http.ResponseWriter, r *http.Request, snap domain.S
 		return
 	}
 	month := snap.Cycle.Month
-	s.render(w, r, http.StatusOK, "board", month.Title(), newBoardPage(snap, months, open, s.now()))
+	logos, err := s.logos.all()
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "board", month.Title(), newBoardPage(snap, months, open, logos, s.now()))
 }
 
 // newBoardPage lays out snap as it stands at now. months are every Cycle's, oldest first, and
 // open is every open Cycle.
-func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Snapshot, now time.Time) boardPage {
+func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Snapshot, logos logoURLs, now time.Time) boardPage {
 	page := boardPage{Snap: snap}
 
 	at := slices.Index(months, snap.Cycle.Month)
@@ -151,7 +154,7 @@ func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Sna
 		}
 		rows := make([]boardRow, len(group.Payables))
 		for i, p := range group.Payables {
-			rows[i] = newBoardRow(p, snap.Cycle.Month, now)
+			rows[i] = newBoardRow(p, snap.Cycle.Month, logos, now)
 		}
 		page.Groups = append(page.Groups, boardGroup{BoardGroup: group, Heading: heading, Rows: rows})
 	}
@@ -160,15 +163,31 @@ func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Sna
 
 // accountName writes who pays through c and from which account, as in "Sheena · BDO".
 func accountName(c domain.Channel) string {
+	if !c.IsSheena() {
+		return c.Label()
+	}
 	return strings.Replace(c.Label(), " ", " · ", 1)
 }
 
 // badgeTints is how many .tint-N classes app.css has.
 const badgeTints = 8
 
-func newBoardRow(p domain.Payable, month domain.Month, now time.Time) boardRow {
-	first, _ := utf8.DecodeRuneInString(p.BillName)
-	row := boardRow{Payable: p, Initial: string(unicode.ToUpper(first)), Tint: p.BillID % badgeTints}
+// badge is the mark beside a Bill's name: its logo, or else its initial on a colour.
+type badge struct {
+	// Logo is where the image is, and empty when there is none.
+	Logo    string
+	Initial string
+	// Tint picks one of the badge colours in app.css.
+	Tint int64
+}
+
+func newBadge(billID int64, name string, logos logoURLs) badge {
+	first, _ := utf8.DecodeRuneInString(name)
+	return badge{Logo: logos[billID], Initial: string(unicode.ToUpper(first)), Tint: billID % badgeTints}
+}
+
+func newBoardRow(p domain.Payable, month domain.Month, logos logoURLs, now time.Time) boardRow {
+	row := boardRow{Payable: p, Badge: newBadge(p.BillID, p.BillName, logos)}
 
 	due := p.DueDate(month)
 	var parts []string

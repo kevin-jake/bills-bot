@@ -191,8 +191,13 @@ func TestChangingAChannelLeavesWhatIsPaidAloneAndClosedMonthsUntouched(t *testin
 
 	after := lineOf(t, change.Snaps[0], water.ID)
 	assert.Equal(t, domain.StatusPaid, after.Status, "a paid line stays paid")
-	assert.Equal(t, domain.SheenaBDO, after.Channel,
-		"but it does follow the bill, since the month is still open and being worked on")
+	assert.Equal(t, domain.KevinDirect, after.Channel, "and keeps the channel it was paid through")
+
+	// Unpaid again, it is owed through wherever the bill is paid now.
+	undone, err := tr.Undo(kevin, after.ID, 0)
+	require.NoError(t, err)
+	assert.Equal(t, domain.SheenaBDO, undone.After.Channel)
+	assert.Equal(t, domain.SheenaBDO, lineOf(t, undone.Snap, water.ID).Channel)
 
 	// A closed month records what actually paid it, so it keeps the old channel.
 	require.NoError(t, db.Exec(`UPDATE cycles SET closed_at = opened_at WHERE id = ?`, snap.Cycle.ID).Error)
@@ -203,6 +208,82 @@ func TestChangingAChannelLeavesWhatIsPaidAloneAndClosedMonthsUntouched(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, domain.SheenaBDO, lineOf(t, closed, water.ID).Channel,
 		"a settled month is left exactly as it was")
+}
+
+// specOf is a Bill as the spec that changes nothing about it.
+func specOf(bill domain.Bill, section string) tracker.BillSpec {
+	return tracker.BillSpec{Name: bill.Name, Section: section, Channel: bill.Channel, CardName: bill.CardName,
+		CardLast4: bill.CardLast4, DueDay: bill.DueDay, DueNextMonth: bill.DueNextMonth, AutoDebited: bill.AutoDebited}
+}
+
+func TestEditBillLeavesAnEventOnlyForWhatChanged(t *testing.T) {
+	tr, db := newTracker(t)
+	openSeptember(t, tr)
+	water := billNamed(t, tr, "Water")
+	spec := specOf(water, "Utilities")
+
+	change, err := tr.EditBill(kevin, water.ID, spec)
+	require.NoError(t, err)
+	assert.Equal(t, water, change.After)
+	assert.Empty(t, actionsFor(t, db, water.ID), "saving it as it stands is no change")
+
+	spec.DueDay = 27
+	_, err = tr.EditBill(kevin, water.ID, spec)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"bill.due_day"}, actionsFor(t, db, water.ID))
+
+	change, err = tr.EditBill(kevin, water.ID, tracker.BillSpec{Name: " Maynilad ", Section: "BDO",
+		Channel: domain.SheenaBDO, CardLast4: "1234", DueDay: 3, DueNextMonth: true, AutoDebited: true})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"bill.rename", "bill.move_section", "bill.repoint", "bill.change_channel",
+		"bill.card_last4", "bill.due_day", "bill.auto_debited"}, actionsFor(t, db, water.ID)[1:])
+	assert.Equal(t, 27, change.Before.DueDay)
+	after := billNamed(t, tr, "Maynilad")
+	assert.Equal(t, after, change.After)
+	assert.Equal(t, "due 3 next month", after.DueLabel())
+	assert.Equal(t, "1234", after.CardLast4)
+	assert.True(t, after.AutoDebited)
+	assert.Equal(t, []string{"BDO JCB CC", "BDO Unionpay CC", "BDO Home Loan", "Maynilad"}, sectionNames(t, tr, "BDO"))
+	assert.Equal(t, domain.SheenaBDO, lineOf(t, change.Snaps[0], water.ID).Channel)
+}
+
+func TestEditBillIsAllOrNothing(t *testing.T) {
+	tr, db := newTracker(t)
+	openSeptember(t, tr)
+	card := billNamed(t, tr, "RCBC Visa Airmiles")
+	good := tracker.BillSpec{Name: "Airmiles", Section: "Utilities", Channel: domain.KevinDirect}
+
+	for name, tt := range map[string]struct {
+		spoil func(*tracker.BillSpec)
+		want  error
+	}{
+		"blank name":    {func(s *tracker.BillSpec) { s.Name = " " }, domain.ErrNameRequired},
+		"taken name":    {func(s *tracker.BillSpec) { s.Name = "water" }, tracker.ErrBillExists},
+		"section":       {func(s *tracker.BillSpec) { s.Section = "Sundries" }, tracker.ErrSectionUnknown},
+		"channel":       {func(s *tracker.BillSpec) { s.Channel = "venmo" }, domain.ErrChannelInvalid},
+		"no card name":  {func(s *tracker.BillSpec) { s.Channel = domain.ChargedToCard }, domain.ErrCardNameRequired},
+		"digits":        {func(s *tracker.BillSpec) { s.CardLast4 = "12" }, domain.ErrLast4Invalid},
+		"due day, last": {func(s *tracker.BillSpec) { s.DueDay = 32 }, domain.ErrDueDayInvalid},
+	} {
+		spec := good
+		tt.spoil(&spec)
+		_, err := tr.EditBill(kevin, card.ID, spec)
+		assert.ErrorIs(t, err, tt.want, name)
+	}
+
+	assert.Equal(t, card, billNamed(t, tr, "RCBC Visa Airmiles"))
+	assert.Equal(t, "RCBC Visa Airmiles", billNamed(t, tr, "Internet PLDT").CardName, "nor were its charges repointed")
+	snap, err := tr.CurrentSnapshot()
+	require.NoError(t, err)
+	assert.Equal(t, domain.SheenaBPI, lineOf(t, snap, card.ID).Channel)
+	assert.Empty(t, actionsFor(t, db, card.ID))
+
+	change, err := tr.EditBill(kevin, card.ID, good)
+	require.NoError(t, err)
+	assert.Equal(t, 1, change.Charges)
+	pldt := billNamed(t, tr, "Internet PLDT")
+	assert.Equal(t, "Airmiles", pldt.CardName)
+	assert.Equal(t, "Airmiles", lineOf(t, change.Snaps[0], pldt.ID).CardName)
 }
 
 func TestChangingAChannelToACardNeedsTheCardsName(t *testing.T) {
