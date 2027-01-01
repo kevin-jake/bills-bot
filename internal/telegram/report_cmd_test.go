@@ -113,10 +113,10 @@ func TestExportSendsEveryPayableAsACSVFile(t *testing.T) {
 
 	rows := strings.Split(strings.TrimRight(string(file.Bytes), "\n"), "\n")
 	require.Len(t, rows, 14, "a header and every bill of the month")
-	assert.Equal(t, "month,section,bill,channel,card,amount,status,paid_at,paid_by", rows[0])
-	assert.Contains(t, rows, "2026-09,RCBC,RCBC JCB CC,Sheena BPI,,103431.23,funded,,")
-	assert.Contains(t, rows, "2026-09,BDO,BDO JCB CC,Sheena BDO,,,due,,")
-	assert.Contains(t, rows, "2026-09,Utilities,Internet PLDT,Charged to card,RCBC Visa Airmiles,,due,,")
+	assert.Equal(t, "month,section,bill,channel,card,due_date,amount,status,paid_at,paid_by", rows[0])
+	assert.Contains(t, rows, "2026-09,RCBC,RCBC JCB CC,Sheena BPI,,2026-09-28,103431.23,funded,,")
+	assert.Contains(t, rows, "2026-09,BDO,BDO JCB CC,Sheena BDO,,2026-10-05,,due,,")
+	assert.Contains(t, rows, "2026-09,Utilities,Internet PLDT,Charged to card,RCBC Visa Airmiles,2026-09-05,,due,,")
 }
 
 func TestExportTransfersSendsTheAccountsInstead(t *testing.T) {

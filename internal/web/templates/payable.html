@@ -8,6 +8,7 @@
     {{template "badge" .Badge}}
     <h1>{{.DisplayName}}</h1>
     <p class="total">{{if .AmountKnown}}{{pesos .AmountCents}}{{else}}<span class="unknown">unknown</span>{{end}}</p>
+    <a class="aside" href="/history/bill/{{.BillID}}">History</a>
   </header>
   <dl class="facts">
     <div><dt>Status</dt><dd><span class="pill {{.Status}}">{{template "status" .}}</span>

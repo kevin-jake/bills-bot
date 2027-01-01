@@ -1,3 +1,6 @@
+// Package report works out what the months came to: Section subtotals, the charts and the CSV
+// exports. It is pure, being given a reading of the database, which is what lets every figure
+// the household is shown be checked in a test against one worked by hand.
 package report
 
 import (
@@ -5,6 +8,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kevin-jake/bills-bot/internal/domain"
@@ -24,20 +28,21 @@ const (
 // PayablesCSV writes every Payable of every Cycle, oldest month first and in Board order
 // within a month.
 func PayablesCSV(snaps []domain.Snapshot, names domain.Names) []byte {
-	rows := [][]string{{"month", "section", "bill", "channel", "card", "amount", "status",
+	rows := [][]string{{"month", "section", "bill", "channel", "card", "due_date", "amount", "status",
 		"paid_at", "paid_by"}}
 	for _, snap := range snaps {
 		for _, p := range snap.Payables {
 			rows = append(rows, []string{
 				snap.Cycle.Month.String(),
-				snap.SectionName(p.SectionID),
-				p.BillName,
+				csvText(snap.SectionName(p.SectionID)),
+				csvText(p.BillName),
 				p.Channel.Label(),
-				p.CardName,
+				csvText(p.CardName),
+				csvDate(p.DueDate(snap.Cycle.Month)),
 				csvAmount(p.AmountCents),
 				string(p.Status),
 				csvTime(p.PaidAt),
-				names.Of(p.PaidBy),
+				csvText(names.Of(p.PaidBy)),
 			})
 		}
 	}
@@ -58,7 +63,7 @@ func TransfersCSV(snaps []domain.Snapshot, names domain.Names) []byte {
 				sentBy := line.Sent.SentBy
 				row[3] = csvCents(line.Sent.SentCents)
 				row[4] = csvTime(&line.Sent.SentAt)
-				row[5] = names.Of(&sentBy)
+				row[5] = csvText(names.Of(&sentBy))
 			}
 			rows = append(rows, row)
 		}
@@ -73,6 +78,15 @@ func write(rows [][]string) []byte {
 	// bytes.Buffer cannot fail, so there is no error here to do anything about.
 	_ = writer.WriteAll(rows)
 	return out.Bytes()
+}
+
+// csvText writes something a person typed. An apostrophe keeps a spreadsheet from running it
+// as a formula.
+func csvText(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // csvAmount writes an amount as a spreadsheet reads one, and leaves the cell empty when
@@ -90,6 +104,14 @@ func csvCents(cents int64) string {
 		sign, cents = "-", -cents
 	}
 	return sign + strconv.FormatInt(cents/100, 10) + "." + fmt.Sprintf("%02d", cents%100)
+}
+
+// csvDate writes a Due date, and leaves the cell empty for a Bill without one.
+func csvDate(date time.Time) string {
+	if date.IsZero() {
+		return ""
+	}
+	return date.Format(time.DateOnly)
 }
 
 // csvTime writes a moment in Manila, since every other date the household sees is in

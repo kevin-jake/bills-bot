@@ -8,6 +8,7 @@
   <header class="named">
     {{template "badge" .Badge}}
     <h1>{{.Bill.DisplayName}}</h1>
+    <a class="aside" href="/history/bill/{{.Bill.ID}}">History</a>
   </header>
   <dl class="facts">
     <div><dt>Section</dt><dd>{{.Section}}</dd></div>
@@ -29,6 +30,7 @@
   <header class="named">
     {{template "badge" .Badge}}
     <h1>{{.Bill.DisplayName}}</h1>
+    <a class="aside" href="/history/bill/{{.Bill.ID}}">History</a>
   </header>
   {{else}}
   <header><h1>Add a Bill</h1></header>

@@ -1,5 +1,24 @@
 {{define "tally"}}{{pesos .Cents}}{{if .Unknown}} <small>+ {{.Unknown}} unknown</small>{{end}}{{end}}
 
+{{- define "entered"}}{{if .Entered}}{{template "tally" .}}{{else if .Count}}<span class="unknown">unknown</span>{{else}}{{pesos 0}}{{end}}{{end}}
+
+{{- define "chart"}}{{with .}}<svg class="chart" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.Label}}">
+  {{- range .Ticks}}
+  <line x1="{{$.Left}}" x2="{{$.Width}}" y1="{{.Y}}" y2="{{.Y}}"/><text class="tick" x="{{$.Left}}" y="{{.Y}}" dx="-6" dy="4">{{.Label}}</text>
+  {{- end}}
+  {{- range $column := .Columns}}
+  <g><title>{{.Title}}</title><rect x="{{.Left}}" y="{{$.Top}}" width="{{.Slot}}" height="{{$.Plot}}" fill="none" pointer-events="all"/>
+    {{- if .Path}}<path{{if .NotFinal}} class="not-final"{{end}} d="{{.Path}}"/>{{end}}
+    {{- with .Mark}}<text x="{{$column.X}}" y="{{$.Base}}" dy="-5">{{.}}</text>{{end}}</g>
+  {{- with .Name}}<text x="{{$column.X}}" y="{{$.Base}}" dy="16">{{.}}</text>{{end}}
+  {{- with .Year}}<text x="{{$column.X}}" y="{{$.Base}}" dy="29">{{.}}</text>{{end}}
+  {{- end}}
+</svg>
+{{if or .NotFinal .Unknown}}<p class="hint key">
+  {{- if .NotFinal}}<span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path class="not-final" d="M1 11V3Q1 1 3 1H9Q11 1 11 3V11Z"/></svg> Not final: an amount is still unknown</span>{{end}}
+  {{- if .Unknown}}<span>? No amount yet</span>{{end}}</p>{{end}}
+{{else}}<p class="hint">No amounts have been entered yet.</p>{{end}}{{end}}
+
 {{- define "status"}}{{if .Paid}}Paid{{else if eq .Status "funded"}}Funded{{else}}Due{{end}}{{end}}
 
 {{- define "badge"}}{{if .Logo}}<img class="badge logo" src="{{.Logo}}" alt="" width="40" height="40">
@@ -29,6 +48,7 @@
   <nav aria-label="Main">
     <a href="/"{{if eq .Page "board"}} aria-current="page"{{end}}>Board</a>
     <a href="/bills"{{if eq .Page "bills"}} aria-current="page"{{end}}>Bills</a>
+    <a href="/history"{{if eq .Page "history"}} aria-current="page"{{end}}>History</a>
   </nav>
   {{end}}
   <button type="button" class="quiet icon" data-theme-toggle aria-label="Switch between light and dark">

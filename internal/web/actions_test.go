@@ -97,7 +97,7 @@ func TestSetAmount(t *testing.T) {
 	path, row := payablePath(water), fmt.Sprintf("/cycle/2027-01#payable-%d", water.ID)
 
 	page := text(a.do("GET", path, nil))
-	assert.Contains(t, page, "Water unknown Status Due Due date 28 Jan 2027 Who pays Kevin")
+	assert.Contains(t, page, "Water unknown History Status Due Due date 28 Jan 2027 Who pays Kevin")
 	assert.Contains(t, page, "Set the amount first.")
 	assert.NotContains(t, page, "Mark Paid")
 	assert.NotContains(t, page, "Same as")

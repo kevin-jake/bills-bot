@@ -33,6 +33,10 @@ func (t *Tally) Add(p Payable) {
 	t.Cents += *p.AmountCents
 }
 
+// Entered reports whether any amount has been entered. Without one, Cents is zero only for
+// want of anything to sum.
+func (t Tally) Entered() bool { return t.Count > t.Unknown }
+
 // SectionPayables is one Section heading on the Board and the Payables under it.
 type SectionPayables struct {
 	Section  Section
@@ -92,6 +96,18 @@ func (s Snapshot) ToSettle() Tally {
 	var tally Tally
 	for _, p := range s.Payables {
 		if p.Channel != ChargedToCard && !p.Paid() {
+			tally.Add(p)
+		}
+	}
+	return tally
+}
+
+// Billed sums what the Bills came to, Paid or not. Like ToSettle it leaves out charges to a
+// card, which are already inside that card's balance.
+func (s Snapshot) Billed() Tally {
+	var tally Tally
+	for _, p := range s.Payables {
+		if p.Channel != ChargedToCard {
 			tally.Add(p)
 		}
 	}

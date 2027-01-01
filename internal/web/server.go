@@ -18,6 +18,7 @@ import (
 
 	"github.com/kevin-jake/bills-bot/internal/config"
 	"github.com/kevin-jake/bills-bot/internal/domain"
+	"github.com/kevin-jake/bills-bot/internal/report"
 	"github.com/kevin-jake/bills-bot/internal/tracker"
 )
 
@@ -26,13 +27,15 @@ var files embed.FS
 
 // pages holds each page parsed together with the layout it sits in.
 var pages = map[string]*template.Template{
-	"bill":     parsePage("bill"),
-	"bills":    parsePage("bills"),
-	"board":    parsePage("board"),
-	"login":    parsePage("login"),
-	"message":  parsePage("message"),
-	"payable":  parsePage("payable"),
-	"transfer": parsePage("transfer"),
+	"bill":         parsePage("bill"),
+	"bill-history": parsePage("bill-history"),
+	"bills":        parsePage("bills"),
+	"board":        parsePage("board"),
+	"history":      parsePage("history"),
+	"login":        parsePage("login"),
+	"message":      parsePage("message"),
+	"payable":      parsePage("payable"),
+	"transfer":     parsePage("transfer"),
 }
 
 func parsePage(name string) *template.Template {
@@ -113,6 +116,10 @@ func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, lo
 	signedIn.HandleFunc("POST /bills/{id}/logo/remove", s.changeBill(s.removeLogo, "/bills/%d"))
 	signedIn.HandleFunc("POST /sections", s.addSection)
 	signedIn.HandleFunc("POST /sections/move", s.moveSection)
+	signedIn.HandleFunc("GET /history", s.history)
+	signedIn.HandleFunc("GET /history/bill/{id}", s.billHistory)
+	signedIn.HandleFunc("GET /history/payables.csv", s.download(report.PayablesFile, report.PayablesCSV))
+	signedIn.HandleFunc("GET /history/transfers.csv", s.download(report.TransfersFile, report.TransfersCSV))
 	signedIn.HandleFunc("POST /logout", s.signOut)
 
 	public := http.NewServeMux()

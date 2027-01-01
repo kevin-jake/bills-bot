@@ -1,7 +1,3 @@
-// Package report writes the bot's read-only answers: what one Bill has come to over the
-// months, what one month comes to across the Bills, and the CSV exports. Like board it is
-// pure — it is given a reading of the database and returns text — which is what lets every
-// figure the household is shown be checked in a test against one worked by hand.
 package report
 
 import (

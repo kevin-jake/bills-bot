@@ -91,3 +91,16 @@ func TestSectionNameOfAPayablesSection(t *testing.T) {
 	assert.Equal(t, "Utilities", snap.SectionName(3))
 	assert.Equal(t, "", snap.SectionName(99))
 }
+
+func TestBilledCountsPaidBillsButNotChargesToACard(t *testing.T) {
+	assert.Equal(t, domain.Tally{Cents: 1963931, Unknown: 1, Count: 3}, september().Billed())
+}
+
+func TestTallyEntered(t *testing.T) {
+	var tally domain.Tally
+	assert.False(t, tally.Entered(), "nothing to enter")
+	tally.Add(domain.Payable{})
+	assert.False(t, tally.Entered())
+	tally.Add(domain.Payable{AmountCents: cents(0)})
+	assert.True(t, tally.Entered(), "zero is an amount")
+}

@@ -1,0 +1,78 @@
+{{define "content"}}{{with .Data}}
+<div class="top"><h1>History</h1></div>
+
+{{if .Cycles}}
+<section class="group" aria-labelledby="months">
+  <header><h2 id="months">What the Bills came to</h2></header>
+  <div class="charted">
+    {{template "chart" .Chart}}
+    <table>
+      <thead><tr><th scope="col">Month</th><th scope="col">Bills</th><th scope="col">Cash out</th></tr></thead>
+      <tbody>
+        {{range .Cycles}}
+        <tr>
+          <th scope="row">{{.Cycle.Month.Short}}{{if and .Billed.Entered .Billed.Unknown}} <small>not final</small>{{end}}</th>
+          <td>{{template "entered" .Billed}}</td>
+          <td>{{template "entered" .CashOut}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <p class="hint">Bills charged to a card are left out, because that card's own balance already has them in it. Cash out is the part Kevin pays directly, which is the money that really leaves the household.</p>
+  </div>
+</section>
+{{else}}
+<p class="empty">No month has been opened yet.</p>
+{{end}}
+
+{{with .Shown}}
+<section class="group" id="sections" aria-labelledby="by-section">
+  <header>
+    <h2 id="by-section">{{.Cycle.Month.Title}} by Section</h2>
+    <p class="total">{{template "entered" .Billed}}</p>
+  </header>
+  <form class="act" action="/history#sections">
+    <label for="month">Month</label>
+    <div class="line">
+      <select id="month" name="month">
+        {{range $.Data.Cycles}}<option value="{{.Cycle.Month}}"{{if eq .Cycle.ID $.Data.Shown.Cycle.ID}} selected{{end}}>{{.Cycle.Month.Title}}</option>{{end}}
+      </select>
+      <button class="plain">Show</button>
+    </div>
+  </form>
+  <ul class="shares">
+    {{range $.Data.Sections}}
+    <li>
+      <p class="share"><span class="name">{{.Name}}</span> <span class="amount">{{template "entered" .Total}}</span></p>
+      <svg width="100%" height="8" aria-hidden="true">{{if .Percent}}<rect class="bar-fill" width="{{.Percent}}%" height="8" rx="4"/>{{end}}</svg>
+      {{if .OnCards.Count}}<p class="hint">plus {{template "entered" .OnCards}} charged to cards</p>{{end}}
+    </li>
+    {{else}}
+    <li class="hint">No Bills were on the list this month.</li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
+{{with .Bills}}
+<section class="group" aria-labelledby="bills">
+  <header><h2 id="bills">One Bill by month</h2></header>
+  <ul>{{range .}}<li>{{template "bill-link" .}}</li>{{end}}</ul>
+</section>
+{{end}}
+
+{{with .Archived}}
+<details class="group more">
+  <summary>Archived ({{len .}})</summary>
+  <ul>{{range .}}<li>{{template "bill-link" .}}</li>{{end}}</ul>
+</details>
+{{end}}
+
+<section class="group act" aria-labelledby="download">
+  <h2 id="download">Download for a spreadsheet</h2>
+  <p><a class="button" href="/history/payables.csv">Every Payable</a></p>
+  <p><a class="button" href="/history/transfers.csv">Every Transfer</a></p>
+</section>
+{{end}}{{end}}
+
+{{define "bill-link"}}<a class="row" href="/history/bill/{{.ID}}">{{template "badge" .Badge}}<span class="name">{{.DisplayName}}</span></a>{{end}}

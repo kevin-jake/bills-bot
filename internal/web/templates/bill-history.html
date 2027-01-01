@@ -1,0 +1,34 @@
+{{define "content"}}{{with .Data}}
+<a class="back" href="/history">‹ History</a>
+
+<section class="group">
+  <header class="named">
+    {{template "badge" .Badge}}
+    <h1>{{.Bill.DisplayName}}</h1>
+    {{if .Bill.Archived}}<p class="pill">Archived</p>{{end}}
+  </header>
+  {{if .Entries}}
+  <div class="charted">
+    {{template "chart" .Chart}}
+    {{if .Counted}}<p>Average <strong>{{pesos .Average}}</strong> over {{.Counted}} month{{if ne .Counted 1}}s{{end}} with an amount</p>{{end}}
+  </div>
+  <ul>
+    {{range .Entries}}
+    <li><a class="row month-row" href="/payable/{{.Payable.ID}}">
+      <div class="what">
+        <p class="name">{{.Month.Title}}</p>
+        {{if .Payable.AutoPaid}}<p class="when">Nothing was due</p>
+        {{else if .Payable.PaidAt}}<p class="when">{{with .PaidBy}}By {{.}} on{{else}}On{{end}} {{day .Payable.PaidAt}}</p>{{end}}
+      </div>
+      <div class="much">
+        {{with .Payable}}{{if .AmountKnown}}<p class="amount">{{pesos .AmountCents}}</p>{{else}}<p class="amount unknown">unknown</p>{{end}}
+        <p class="pill {{.Status}}">{{template "status" .}}</p>{{end}}
+      </div>
+    </a></li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="closed">This Bill has not been in any month yet.</p>
+  {{end}}
+</section>
+{{end}}{{end}}
