@@ -40,7 +40,7 @@ func newApp(t *testing.T) *app {
 	a := &app{t: t, tracker: tracker.New(db), db: db,
 		now:   time.Date(2027, time.January, 1, 9, 0, 0, 0, domain.Manila),
 		logos: logoDir(filepath.Join(t.TempDir(), "logos"))}
-	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, true, a.logos)
+	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, true, apiToken, a.logos)
 	return a
 }
 
@@ -112,7 +112,7 @@ func TestLoginSetsASessionCookieAndOpensTheBoard(t *testing.T) {
 	a.cookie = cookie
 	assert.Equal(t, http.StatusOK, a.do("GET", "/", nil).Code)
 
-	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, false, a.logos)
+	a.handler = newHandler(a.tracker, func() time.Time { return a.now }, false, apiToken, a.logos)
 	assert.False(t, a.login("correct horse").Result().Cookies()[0].Secure, "COOKIE_SECURE=false")
 }
 

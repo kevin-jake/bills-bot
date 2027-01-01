@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,6 +16,7 @@ func setValidEnv(t *testing.T) {
 	t.Setenv("LISTEN_ADDR", "")
 	t.Setenv("COOKIE_SECURE", "")
 	t.Setenv("SCHEDULER_ENABLED", "")
+	t.Setenv("API_TOKEN", "")
 }
 
 func TestLoad(t *testing.T) {
@@ -31,6 +33,7 @@ func TestLoad(t *testing.T) {
 	assert.True(t, cfg.IsAllowed(222))
 	assert.False(t, cfg.IsAllowed(333))
 	assert.Equal(t, ":8080", cfg.ListenAddr)
+	assert.Empty(t, cfg.APIToken)
 	assert.True(t, cfg.CookieSecure, "the session cookie is secure unless told otherwise")
 }
 
@@ -88,6 +91,20 @@ func TestLoadRejectsMalformed(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.want)
 		})
 	}
+}
+
+func TestAPITokenHasToBeLong(t *testing.T) {
+	setValidEnv(t)
+	long := strings.Repeat("x", 32)
+	t.Setenv("API_TOKEN", " "+long+" ")
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, long, cfg.APIToken)
+
+	t.Setenv("API_TOKEN", long[1:])
+	_, err = Load()
+	require.ErrorContains(t, err, "API_TOKEN needs at least 32 characters")
+	assert.NotContains(t, err.Error(), long[1:], "the log is no place for it")
 }
 
 func TestSchedulerEnabledOptional(t *testing.T) {

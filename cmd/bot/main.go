@@ -56,22 +56,19 @@ func serve() error {
 	}
 	tr := tracker.New(db)
 
-	// Left nil without Telegram, and the scheduler then only opens the month.
-	var poster scheduler.Poster
 	if cfg.TelegramToken != "" {
 		bot, err := telegram.New(cfg, tr)
 		if err != nil {
 			return err
 		}
 		go bot.Start()
-		poster = bot
 	}
 
 	// The scheduler runs beside the web server and the bot, all going through the same
 	// Tracker, whose mutex is what keeps a month opening at eight in the morning from crossing
 	// a tap on the Board. Local work turns it off, so a dev database is not opened months ahead.
 	if cfg.SchedulerEnabled {
-		jobs := scheduler.New(tr, poster)
+		jobs := scheduler.New(tr)
 		jobs.Start()
 		defer jobs.Stop()
 	}

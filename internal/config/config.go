@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Config is the fully validated runtime configuration.
@@ -21,14 +22,19 @@ type Config struct {
 	AllowedUserIDs map[int64]bool
 	// DBPath is the SQLite file. In Docker this is on the mounted volume.
 	DBPath string
-	// SchedulerEnabled turns the cycle-opening and reminder jobs on. Off during local dev.
+	// SchedulerEnabled lets the app open each Cycle by itself. Off during local dev.
 	SchedulerEnabled bool
 	// ListenAddr is where the web server listens.
 	ListenAddr string
 	// CookieSecure keeps the session cookie off plain http. False is only for a server reached
 	// without TLS on the home network.
 	CookieSecure bool
+	// APIToken is what a machine sends to record a statement. Empty turns that route off.
+	APIToken string
 }
+
+// minAPITokenLength keeps the token beyond guessing, since nothing slows the guesses down.
+const minAPITokenLength = 32
 
 // IsAllowed reports whether a Telegram user may act on the bot.
 func (c *Config) IsAllowed(telegramID int64) bool {
@@ -46,6 +52,10 @@ func Load() (*Config, error) {
 		SchedulerEnabled: optionalBool("SCHEDULER_ENABLED", true),
 		ListenAddr:       strings.TrimSpace(os.Getenv("LISTEN_ADDR")),
 		CookieSecure:     optionalBool("COOKIE_SECURE", true),
+		APIToken:         strings.TrimSpace(os.Getenv("API_TOKEN")),
+	}
+	if cfg.APIToken != "" && utf8.RuneCountInString(cfg.APIToken) < minAPITokenLength {
+		return nil, fmt.Errorf("API_TOKEN needs at least %d characters", minAPITokenLength)
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"

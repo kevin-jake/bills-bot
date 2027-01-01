@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/kevin-jake/bills-bot/internal/domain"
@@ -115,6 +116,36 @@ func (t *Tracker) SetDueDate(actor Actor, payableID int64, date time.Time) (Chan
 				return domain.Payable{}, err
 			}
 			return domain.SetDueDate(before, snap.Cycle.Month, date)
+		})
+}
+
+// RecordStatement fills in a Bill's Payable in the current Cycle from its statement: the amount,
+// the Due date, or both as one change that one Undo takes back. nil cents or the zero dueDate
+// leaves that part as it is. A Paid Payable is refused, because a person has settled it.
+func (t *Tracker) RecordStatement(actor Actor, billID int64, cents *int64, dueDate time.Time) (Change, error) {
+	snap, err := t.CurrentSnapshot()
+	if err != nil {
+		return Change{}, err
+	}
+	i := slices.IndexFunc(snap.Payables, func(p domain.Payable) bool { return p.BillID == billID })
+	if i < 0 {
+		return Change{}, ErrPayableUnknown
+	}
+	return t.changePayable(actor, snap.Payables[i].ID, "payable.record_statement", false,
+		func(_ *gorm.DB, p domain.Payable) (domain.Payable, error) {
+			if p.Paid() {
+				return domain.Payable{}, domain.ErrAlreadyPaid
+			}
+			if !dueDate.IsZero() {
+				var err error
+				if p, err = domain.SetDueDate(p, snap.Cycle.Month, dueDate); err != nil {
+					return domain.Payable{}, err
+				}
+			}
+			if cents == nil {
+				return p, nil
+			}
+			return domain.SetAmount(p, *cents, time.Now().UTC(), p.Status == domain.StatusFunded)
 		})
 }
 

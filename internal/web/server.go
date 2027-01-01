@@ -70,15 +70,17 @@ type server struct {
 	tracker      *tracker.Tracker
 	now          func() time.Time
 	cookieSecure bool
-	logos        logoDir
-	logins       limiter
+	// apiToken is what a machine sends to record a statement. Empty turns that off.
+	apiToken string
+	logos    logoDir
+	logins   limiter
 }
 
 // New returns the web server, ready to listen on cfg.ListenAddr.
 func New(cfg *config.Config, tr *tracker.Tracker) *http.Server {
 	return &http.Server{
 		Addr: cfg.ListenAddr,
-		Handler: newHandler(tr, time.Now, cfg.CookieSecure,
+		Handler: newHandler(tr, time.Now, cfg.CookieSecure, cfg.APIToken,
 			logoDir(filepath.Join(filepath.Dir(cfg.DBPath), "logos"))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -87,8 +89,8 @@ func New(cfg *config.Config, tr *tracker.Tracker) *http.Server {
 	}
 }
 
-func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, logos logoDir) http.Handler {
-	s := &server{tracker: tr, now: now, cookieSecure: cookieSecure, logos: logos}
+func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, apiToken string, logos logoDir) http.Handler {
+	s := &server{tracker: tr, now: now, cookieSecure: cookieSecure, apiToken: apiToken, logos: logos}
 
 	signedIn := http.NewServeMux()
 	signedIn.HandleFunc("GET /{$}", s.currentBoard)
@@ -120,6 +122,7 @@ func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, lo
 	signedIn.HandleFunc("GET /history/bill/{id}", s.billHistory)
 	signedIn.HandleFunc("GET /history/payables.csv", s.download(report.PayablesFile, report.PayablesCSV))
 	signedIn.HandleFunc("GET /history/transfers.csv", s.download(report.TransfersFile, report.TransfersCSV))
+	signedIn.HandleFunc("GET /api/reminders", s.reminders)
 	signedIn.HandleFunc("POST /logout", s.signOut)
 
 	public := http.NewServeMux()
@@ -133,6 +136,7 @@ func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool, lo
 		w.Header().Set("ETag", staticETag)
 		http.ServeFileFS(w, r, files, "static/"+r.PathValue("file"))
 	})
+	public.HandleFunc("POST /api/bills/{id}/payable", s.recordStatement)
 	public.Handle("/", s.requireSession(signedIn))
 
 	return withHeaders(http.NewCrossOriginProtection().Handler(public))

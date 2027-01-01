@@ -21,12 +21,13 @@ var errNotADate = errors.New("that is not a date; pick one from the calendar")
 // the server's own.
 func mistake(err error) int {
 	for status, causes := range map[int][]error{
+		http.StatusBadRequest: {errStatement},
 		http.StatusNotFound: {
 			domain.ErrMonthInvalid, tracker.ErrCycleUnknown, tracker.ErrPayableUnknown,
 			tracker.ErrNotSheenaChannel, tracker.ErrChannelUnused, tracker.ErrBillUnknown,
 		},
 		http.StatusConflict: {
-			domain.ErrAmountUnknown, domain.ErrAlreadyPaid, tracker.ErrCycleClosed,
+			domain.ErrAmountUnknown, domain.ErrAlreadyPaid, tracker.ErrCycleClosed, tracker.ErrNoCycle,
 			tracker.ErrNothingToUndo, tracker.ErrChangedSince, tracker.ErrTransferUnknown,
 			tracker.ErrBillExists, tracker.ErrSectionExists, tracker.ErrBillArchived, tracker.ErrBillActive,
 		},
@@ -90,6 +91,8 @@ func (p payablePage) UndoLabel() string {
 			return "Undo Relay sent"
 		}
 		return "Undo Paid"
+	case "payable.record_statement":
+		return "Undo what the statement said"
 	case "payable.undo":
 		return "Reverse the last Undo"
 	}

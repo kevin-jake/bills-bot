@@ -25,8 +25,12 @@ type Actor struct {
 	Name string
 }
 
-// System is the actor the scheduler acts as when it opens a Cycle or posts a reminder.
-var System = Actor{ID: 0, Name: "system"}
+var (
+	// System is the actor the scheduler acts as when it opens a Cycle.
+	System = Actor{ID: 0, Name: "system"}
+	// StatementReader is the actor for what a machine read off a Bill's statement.
+	StatementReader = Actor{ID: 0, Name: "the statement reader"}
+)
 
 // Tracker serialises the use cases and owns the database handle.
 type Tracker struct {
