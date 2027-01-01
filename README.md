@@ -13,8 +13,7 @@ It has two parts:
 The words used here and in the code are defined in [CONTEXT.md](./CONTEXT.md). Decisions that would
 otherwise be surprising are in [docs/adr](./docs/adr).
 
-**The deployment files still describe the Telegram version.** `deploy/docker-compose.prod.yml`
-changes at the cut-over. Until then, do not push `master`: that deploys.
+Pushing `master` deploys it, through `deploy/docker-compose.prod.yml`. Back up first, see below.
 
 ## Settings
 
