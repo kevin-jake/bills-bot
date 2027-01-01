@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // Snapshot is a consistent view of one Cycle: everything the Board, the reminder and the
 // reports need, read in one transaction. The sums are derived here rather than stored, so
 // that no figure the household sees can drift from the Payables it is made of.
@@ -83,13 +85,13 @@ func (s Snapshot) UnknownCount() int {
 	return unknown
 }
 
-// ToSettle sums every Payable except those charged to a card. A charge already sits inside
-// the balance of the card it lands on, and that card is itself a Bill here, so counting
-// both would count the same money twice.
+// ToSettle sums what is left to pay: every unpaid Payable except those charged to a card. A
+// charge already sits inside the balance of the card it lands on, and that card is itself a
+// Bill here, so counting both would count the same money twice.
 func (s Snapshot) ToSettle() Tally {
 	var tally Tally
 	for _, p := range s.Payables {
-		if p.Channel != ChargedToCard {
+		if p.Channel != ChargedToCard && !p.Paid() {
 			tally.Add(p)
 		}
 	}
@@ -122,6 +124,23 @@ type TransferLine struct {
 
 // Tentative reports whether Need is not final yet, because an amount is still unknown.
 func (l TransferLine) Tentative() bool { return l.Need.Unknown > 0 }
+
+// Surplus is how much more than needed was sent, or zero.
+func (l TransferLine) Surplus() int64 {
+	if l.Sent == nil {
+		return 0
+	}
+	return max(l.Sent.SentCents-l.Need.Cents, 0)
+}
+
+// Shortfall is how much less than needed was sent, or zero. A Transfer not sent at all is not
+// a shortfall.
+func (l TransferLine) Shortfall() int64 {
+	if l.Sent == nil {
+		return 0
+	}
+	return max(l.Need.Cents-l.Sent.SentCents, 0)
+}
 
 // TransferLines returns one line per Sheena channel that has a Payable in the Cycle, in
 // channel order.
@@ -198,6 +217,64 @@ func (s Snapshot) ChannelGroups() []ChannelPayables {
 		if payables := byChannel[channel]; len(payables) > 0 {
 			groups = append(groups, ChannelPayables{Channel: channel, Payables: payables})
 		}
+	}
+	return groups
+}
+
+// BoardGroup is one heading on the Board: one person's work from one account.
+type BoardGroup struct {
+	Channel Channel
+	// Payables are the unpaid ones, soonest Due date first, then the Paid ones.
+	Payables []Payable
+	// Total sums the group whether Paid or not. It leaves out charges to a card, which are
+	// already inside that card's balance; OnCards sums those.
+	Total   Tally
+	OnCards Tally
+	// Transfer is nil for Kevin's group, which no Transfer funds.
+	Transfer *TransferLine
+}
+
+// BoardGroups groups the Payables as the Board shows them: by Payment Channel, in channel
+// order, with Bills charged to a card in Kevin's group. An empty group is left out.
+func (s Snapshot) BoardGroups() []BoardGroup {
+	byChannel := make(map[Channel][]Payable)
+	for _, p := range s.Payables {
+		channel := p.Channel
+		if channel == ChargedToCard {
+			channel = KevinDirect
+		}
+		byChannel[channel] = append(byChannel[channel], p)
+	}
+	transfers := make(map[Channel]*TransferLine)
+	for _, line := range s.TransferLines() {
+		transfers[line.Channel] = &line
+	}
+
+	var groups []BoardGroup
+	for _, channel := range Channels() {
+		payables := byChannel[channel]
+		if len(payables) == 0 {
+			continue
+		}
+		slices.SortStableFunc(payables, func(a, b Payable) int {
+			switch {
+			case a.Paid() && !b.Paid():
+				return 1
+			case b.Paid() && !a.Paid():
+				return -1
+			}
+			return CompareDueDates(a.DueDate(s.Cycle.Month), b.DueDate(s.Cycle.Month))
+		})
+
+		group := BoardGroup{Channel: channel, Payables: payables, Transfer: transfers[channel]}
+		for _, p := range payables {
+			if p.Channel == ChargedToCard {
+				group.OnCards.Add(p)
+			} else {
+				group.Total.Add(p)
+			}
+		}
+		groups = append(groups, group)
 	}
 	return groups
 }

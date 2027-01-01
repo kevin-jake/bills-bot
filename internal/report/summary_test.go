@@ -27,7 +27,7 @@ func TestSummary(t *testing.T) {
 		"<b>Transfers</b>",
 		"Sheena BDO · need ₱16,639.31 <i>(tentative, 1 unknown)</i> · sent ₱17,000.00 (+₱360.69)",
 		"",
-		"<b>To settle ₱17,479.81</b> <i>(1 unknown)</i>",
+		"<b>To settle ₱16,639.31</b> <i>(1 unknown)</i>",
 		"<i>plus ₱5,099.00 charged to cards (already inside those card balances)</i>",
 		"<b>Cash out ₱840.50</b>",
 		"<i>what actually leaves the household: the bills Kevin pays himself</i>",
@@ -58,7 +58,7 @@ func TestSummaryOfAMonthWithShortfallAndNothingUnknown(t *testing.T) {
 
 	text := report.Summary(snap)
 	assert.Contains(t, text, "Sheena BDO · need ₱26,639.31 · sent ₱17,000.00 (−₱9,639.31)")
-	assert.Contains(t, text, "<b>To settle ₱27,479.81</b>\n")
+	assert.Contains(t, text, "<b>To settle ₱26,639.31</b>\n")
 }
 
 func TestSummaryOfAMonthWithNoBills(t *testing.T) {

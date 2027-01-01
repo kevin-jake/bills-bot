@@ -38,21 +38,20 @@ func (h History) Average() (cents int64, months int) {
 	return total / int64(months), months
 }
 
-// Names maps each Telegram id that has acted to the name it acts under. There is no users
-// table — the allowlist is configuration and the audit trail carries the names — so a
-// report that wants to say who paid something is given this to look them up in.
+// Names maps each id that has acted to the name it acts under, as the audit trail carries
+// them, so a report that wants to say who paid something is given this to look them up in.
 type Names map[int64]string
 
 // Of names whoever an id belongs to. A Payable nobody has paid has no id at all; the id 0
 // is the bot ticking off a month that came to nothing, which is nobody in particular.
-func (n Names) Of(telegramID *int64) string {
+func (n Names) Of(actorID *int64) string {
 	switch {
-	case telegramID == nil:
+	case actorID == nil:
 		return ""
-	case *telegramID == 0:
+	case *actorID == 0:
 		return "nobody"
-	case n[*telegramID] != "":
-		return n[*telegramID]
+	case n[*actorID] != "":
+		return n[*actorID]
 	}
 	return "someone"
 }

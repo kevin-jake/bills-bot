@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
-var kevin = tracker.Actor{TelegramID: 111, Name: "Kevin"}
+var kevin = tracker.Actor{ID: 111, Name: "Kevin"}
 
 func newTracker(t *testing.T) (*tracker.Tracker, *gorm.DB) {
 	t.Helper()
@@ -245,20 +245,20 @@ func TestMutationsAppendAnAuditEvent(t *testing.T) {
 	require.NoError(t, err)
 
 	type row struct {
-		Action          string
-		ActorTelegramID int64
-		ActorName       string
-		BillID          *int64
-		AfterJSON       string
+		Action    string
+		ActorID   int64
+		ActorName string
+		BillID    *int64
+		AfterJSON string
 	}
 	var events []row
 	require.NoError(t, db.Raw(
-		`SELECT action, actor_telegram_id, actor_name, bill_id, after_json
+		`SELECT action, actor_id, actor_name, bill_id, after_json
 		 FROM events ORDER BY id`).Scan(&events).Error)
 
 	require.Len(t, events, 2)
 	assert.Equal(t, "section.add", events[0].Action)
-	assert.Equal(t, kevin.TelegramID, events[0].ActorTelegramID)
+	assert.Equal(t, kevin.ID, events[0].ActorID)
 	assert.Equal(t, "Kevin", events[0].ActorName)
 	assert.Contains(t, events[0].AfterJSON, section.Name)
 

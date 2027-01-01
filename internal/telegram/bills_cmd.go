@@ -241,5 +241,5 @@ func actorOf(message *tgbotapi.Message) tracker.Actor {
 }
 
 func actorOfUser(user *tgbotapi.User) tracker.Actor {
-	return tracker.Actor{TelegramID: user.ID, Name: user.FirstName}
+	return tracker.Actor{ID: user.ID, Name: user.FirstName}
 }

@@ -126,6 +126,6 @@ func TestActorNamesComeFromTheAuditTrail(t *testing.T) {
 	names, err := tr.ActorNames()
 
 	require.NoError(t, err)
-	assert.Equal(t, "Kevin", names.Of(&kevin.TelegramID), "opening the month was Kevin's")
-	assert.Equal(t, "Sheena", names.Of(&sheena.TelegramID))
+	assert.Equal(t, "Kevin", names.Of(&kevin.ID), "opening the month was Kevin's")
+	assert.Equal(t, "Sheena", names.Of(&sheena.ID))
 }

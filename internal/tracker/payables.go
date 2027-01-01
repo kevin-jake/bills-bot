@@ -78,7 +78,7 @@ func (t *Tracker) SetAmount(actor Actor, payableID, cents int64) (Change, error)
 func (t *Tracker) MarkPaid(actor Actor, payableID int64) (Change, error) {
 	return t.changePayable(actor, payableID, "payable.mark_paid", false,
 		func(_ *gorm.DB, before domain.Payable) (domain.Payable, error) {
-			return domain.MarkPaid(before, actor.TelegramID, time.Now().UTC())
+			return domain.MarkPaid(before, actor.ID, time.Now().UTC())
 		})
 }
 

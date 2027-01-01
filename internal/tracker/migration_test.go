@@ -99,7 +99,7 @@ func TestCleanupMigration(t *testing.T) {
 	var event storage.Event
 	require.NoError(t, db.Where("payable_id = 20").First(&event).Error)
 	assert.Equal(t, "payable.mark_paid", event.Action)
-	assert.Equal(t, tracker.System, tracker.Actor{TelegramID: event.ActorTelegramID, Name: event.ActorName})
+	assert.Equal(t, tracker.System, tracker.Actor{ID: event.ActorID, Name: event.ActorName})
 	assert.Equal(t, `{"amount_cents":2000,"status":"funded","paid_by":null,"paid_at":null}`, *event.BeforeJSON)
 	assert.Equal(t, `{"amount_cents":2000,"status":"paid","paid_by":null,"paid_at":null}`, *event.AfterJSON)
 

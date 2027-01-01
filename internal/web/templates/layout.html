@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Bills</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/icon.svg">
+</head>
+<body>
+<header class="bar">
+  {{if .User}}
+  <nav aria-label="Main">
+    <a href="/"{{if eq .Page "board"}} aria-current="page"{{end}}>Board</a>
+  </nav>
+  {{end}}
+  <button type="button" class="quiet icon" data-theme-toggle aria-label="Switch between light and dark">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+  </button>
+  {{if .User}}
+  <form method="post" action="/logout"><button class="quiet" title="Signed in as {{.User}}">Sign out</button></form>
+  {{end}}
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>

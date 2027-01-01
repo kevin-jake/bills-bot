@@ -52,7 +52,7 @@ func TestRenderFull(t *testing.T) {
 		"✓ <s>Water &amp; Sewer · ₱840.50 · Kevin</s>",
 		"<i>subtotal ₱5,939.50</i>",
 		"",
-		"<b>To settle ₱17,479.81</b> <i>(1 unknown)</i>",
+		"<b>To settle ₱16,639.31</b> <i>(1 unknown)</i>",
 		"<i>plus ₱5,099.00 charged to cards (already inside those card balances)</i>",
 		"",
 		"<b>Transfers</b>",

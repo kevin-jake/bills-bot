@@ -40,7 +40,7 @@ const (
 )
 
 // systemActor is who the audit trail credits for work nobody asked for.
-var systemActor = tracker.Actor{TelegramID: 0, Name: "system"}
+var systemActor = tracker.Actor{ID: 0, Name: "system"}
 
 // Scheduler runs the unattended jobs on a ticker.
 type Scheduler struct {
@@ -52,7 +52,8 @@ type Scheduler struct {
 	done   chan struct{}
 }
 
-// New returns a Scheduler that reads the real clock.
+// New returns a Scheduler that reads the real clock. With a nil poster, which is how the app
+// runs without Telegram, it only opens the month.
 func New(cycles Cycles, poster Poster) *Scheduler {
 	return &Scheduler{cycles: cycles, poster: poster, now: time.Now, every: tickPeriod}
 }
@@ -94,8 +95,10 @@ func (s *Scheduler) Stop() {
 // clock of their own rather than waiting for one.
 func (s *Scheduler) Tick(now time.Time) {
 	s.openMonth(now)
-	s.remind(now)
-	s.poster.SweepPending(now)
+	if s.poster != nil {
+		s.remind(now)
+		s.poster.SweepPending(now)
+	}
 }
 
 // openMonth opens the current month and posts its Board, once. The marker is written last:
@@ -123,7 +126,7 @@ func (s *Scheduler) openMonth(now time.Time) {
 	// A month someone opened by hand is left as it is, Board and all. A month that was
 	// opened but whose Board never reached the group still needs posting, which is the
 	// case a crash between the two leaves behind.
-	if !snap.Cycle.HasBoard() {
+	if s.poster != nil && !snap.Cycle.HasBoard() {
 		if err := s.poster.PostBoard(snap); err != nil {
 			log.Printf("scheduler: opened %s but could not post its board: %v", month, err)
 			return
@@ -135,7 +138,7 @@ func (s *Scheduler) openMonth(now time.Time) {
 		return
 	}
 	if opened {
-		log.Printf("scheduler: opened %s and posted its board", month)
+		log.Printf("scheduler: opened %s", month)
 	}
 }
 

@@ -64,9 +64,9 @@ func TestListBillHistoryOfABillNoMonthHas(t *testing.T) {
 func TestActorNamesKeepTheNameEachPersonLastActedUnder(t *testing.T) {
 	db := storagetest.Open(t)
 	for _, e := range []storage.Event{
-		{OccurredAt: time.Now().UTC(), ActorTelegramID: 111, ActorName: "Kev", Action: "bill.add"},
-		{OccurredAt: time.Now().UTC(), ActorTelegramID: 222, ActorName: "Sheena", Action: "bill.add"},
-		{OccurredAt: time.Now().UTC(), ActorTelegramID: 111, ActorName: "Kevin", Action: "bill.add"},
+		{OccurredAt: time.Now().UTC(), ActorID: 111, ActorName: "Kev", Action: "bill.add"},
+		{OccurredAt: time.Now().UTC(), ActorID: 222, ActorName: "Sheena", Action: "bill.add"},
+		{OccurredAt: time.Now().UTC(), ActorID: 111, ActorName: "Kevin", Action: "bill.add"},
 	} {
 		require.NoError(t, storage.AppendEvent(db, &e))
 	}

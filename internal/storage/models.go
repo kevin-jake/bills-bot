@@ -53,17 +53,17 @@ func (b Bill) Archived() bool { return b.ArchivedAt != nil }
 type Event struct {
 	ID         int64     `gorm:"primaryKey"`
 	OccurredAt time.Time `gorm:"column:occurred_at"`
-	// ActorTelegramID is 0 for the scheduler, which acts as nobody in particular.
-	ActorTelegramID int64  `gorm:"column:actor_telegram_id"`
-	ActorName       string `gorm:"column:actor_name"`
-	Action          string
-	CycleID         *int64
-	BillID          *int64
-	PayableID       *int64
-	TransferID      *int64
-	BeforeJSON      *string `gorm:"column:before_json"`
-	AfterJSON       *string `gorm:"column:after_json"`
-	Note            *string
+	// ActorID is 0 for the scheduler, which acts as nobody in particular.
+	ActorID    int64  `gorm:"column:actor_id"`
+	ActorName  string `gorm:"column:actor_name"`
+	Action     string
+	CycleID    *int64
+	BillID     *int64
+	PayableID  *int64
+	TransferID *int64
+	BeforeJSON *string `gorm:"column:before_json"`
+	AfterJSON  *string `gorm:"column:after_json"`
+	Note       *string
 }
 
 // TableName pins the table.

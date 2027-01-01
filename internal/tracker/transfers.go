@@ -67,7 +67,7 @@ func (t *Tracker) RecordTransfer(actor Actor, cycleID int64, channel domain.Chan
 			before := toDomainTransfer(*row)
 			change.Before = &before
 		}
-		row.SentCents, row.SentAt, row.SentBy = cents, time.Now().UTC(), actor.TelegramID
+		row.SentCents, row.SentAt, row.SentBy = cents, time.Now().UTC(), actor.ID
 		if err := storage.SaveTransfer(tx, row); err != nil {
 			return err
 		}

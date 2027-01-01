@@ -1,5 +1,5 @@
-// Package config loads and validates every setting the bot needs, once, at startup.
-// A missing or malformed required value is a fatal error: the bot should crash loudly
+// Package config loads and validates every setting the app needs, once, at startup.
+// A missing or malformed required value is a fatal error: the app should crash loudly
 // rather than run half-configured.
 package config
 
@@ -12,7 +12,8 @@ import (
 
 // Config is the fully validated runtime configuration.
 type Config struct {
-	// TelegramToken is the BotFather token.
+	// TelegramToken is the BotFather token. Empty means the Telegram bot does not run, and the
+	// two Telegram settings below are then not read.
 	TelegramToken string
 	// GroupChatID is the single group chat the bot serves. Everything else is ignored.
 	GroupChatID int64
@@ -22,6 +23,11 @@ type Config struct {
 	DBPath string
 	// SchedulerEnabled turns the cycle-opening and reminder jobs on. Off during local dev.
 	SchedulerEnabled bool
+	// ListenAddr is where the web server listens.
+	ListenAddr string
+	// CookieSecure keeps the session cookie off plain http. False is only for a server reached
+	// without TLS on the home network.
+	CookieSecure bool
 }
 
 // IsAllowed reports whether a Telegram user may act on the bot.
@@ -31,16 +37,30 @@ func (c *Config) IsAllowed(telegramID int64) bool {
 
 // Load reads configuration from the environment.
 func Load() (*Config, error) {
-	token, err := requireEnv("TELEGRAM_BOT_TOKEN")
+	dbPath, err := DBPath()
 	if err != nil {
 		return nil, err
+	}
+	cfg := &Config{
+		DBPath:           dbPath,
+		SchedulerEnabled: optionalBool("SCHEDULER_ENABLED", true),
+		ListenAddr:       strings.TrimSpace(os.Getenv("LISTEN_ADDR")),
+		CookieSecure:     optionalBool("COOKIE_SECURE", true),
+	}
+	if cfg.ListenAddr == "" {
+		cfg.ListenAddr = ":8080"
+	}
+
+	cfg.TelegramToken = strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN"))
+	if cfg.TelegramToken == "" {
+		return cfg, nil
 	}
 
 	rawChatID, err := requireEnv("TELEGRAM_GROUP_CHAT_ID")
 	if err != nil {
 		return nil, err
 	}
-	chatID, err := strconv.ParseInt(strings.TrimSpace(rawChatID), 10, 64)
+	cfg.GroupChatID, err = strconv.ParseInt(rawChatID, 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("TELEGRAM_GROUP_CHAT_ID: %q is not an integer", rawChatID)
 	}
@@ -49,24 +69,15 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowed, err := parseUserIDs(rawUsers)
+	cfg.AllowedUserIDs, err = parseUserIDs(rawUsers)
 	if err != nil {
 		return nil, err
 	}
-
-	dbPath, err := requireEnv("SQLITE_PATH")
-	if err != nil {
-		return nil, err
-	}
-
-	return &Config{
-		TelegramToken:    token,
-		GroupChatID:      chatID,
-		AllowedUserIDs:   allowed,
-		DBPath:           dbPath,
-		SchedulerEnabled: optionalBool("SCHEDULER_ENABLED", true),
-	}, nil
+	return cfg, nil
 }
+
+// DBPath reads the one setting the user command needs.
+func DBPath() (string, error) { return requireEnv("SQLITE_PATH") }
 
 // parseUserIDs turns "123, 456" into a set. At least one id is required, because a bot
 // nobody is allowed to use is always a misconfiguration.

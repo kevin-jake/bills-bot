@@ -18,14 +18,15 @@ import (
 )
 
 // Actor is whoever asked for a change. Every mutation records one, because the household
-// wants to know who set an amount or marked something paid.
+// wants to know who set an amount or marked something paid. ID is a user's id, or a Telegram id
+// while the bot still runs; those are far too large to collide.
 type Actor struct {
-	TelegramID int64
-	Name       string
+	ID   int64
+	Name string
 }
 
 // System is the actor the scheduler acts as when it opens a Cycle or posts a reminder.
-var System = Actor{TelegramID: 0, Name: "system"}
+var System = Actor{ID: 0, Name: "system"}
 
 // Tracker serialises the use cases and owns the database handle.
 type Tracker struct {
@@ -213,16 +214,16 @@ type event struct {
 // that Undo can restore a row without the audit trail needing a column per field.
 func appendEvent(tx *gorm.DB, actor Actor, action string, e event) error {
 	row := storage.Event{
-		OccurredAt:      time.Now().UTC(),
-		ActorTelegramID: actor.TelegramID,
-		ActorName:       actor.Name,
-		Action:          action,
-		CycleID:         e.cycleID,
-		BillID:          e.billID,
-		PayableID:       e.payableID,
-		TransferID:      e.transferID,
-		BeforeJSON:      encodeJSON(e.before),
-		AfterJSON:       encodeJSON(e.after),
+		OccurredAt: time.Now().UTC(),
+		ActorID:    actor.ID,
+		ActorName:  actor.Name,
+		Action:     action,
+		CycleID:    e.cycleID,
+		BillID:     e.billID,
+		PayableID:  e.payableID,
+		TransferID: e.transferID,
+		BeforeJSON: encodeJSON(e.before),
+		AfterJSON:  encodeJSON(e.after),
 	}
 	if e.note != "" {
 		row.Note = &e.note

@@ -1,0 +1,55 @@
+{{define "tally"}}{{pesos .Cents}}{{if .Unknown}} <small>+ {{.Unknown}} unknown</small>{{end}}{{end}}
+
+{{define "content"}}{{with .Data}}
+<section class="note" aria-labelledby="month">
+  <div class="month">
+    <h1 id="month">{{.Snap.Cycle.Month.Title}}</h1>
+    {{with .Previous}}<a href="/cycle/{{.}}" rel="prev" aria-label="Previous month, {{.Title}}">‹</a>{{end}}
+    {{with .Next}}<a href="/cycle/{{.}}" rel="next" aria-label="Next month, {{.Title}}">›</a>{{end}}
+  </div>
+  <dl>
+    <div><dt>To settle</dt><dd>{{template "tally" .Snap.ToSettle}}</dd></div>
+    <div><dt>Cash out</dt><dd>{{template "tally" .Snap.CashOut}}</dd></div>
+  </dl>
+  <p>{{.Snap.PaidCount}} of {{len .Snap.Payables}} paid{{if .Snap.Cycle.Closed}}, month closed{{end}}</p>
+</section>
+
+{{with .OtherOpen}}
+<ul class="others">
+  {{range .}}<li><a href="/cycle/{{.Month}}">{{.Month.Title}} still has {{.Unpaid}} unpaid</a></li>{{end}}
+</ul>
+{{end}}
+
+{{range .Groups}}
+<section class="group" aria-labelledby="group-{{.Channel}}">
+  <header>
+    <h2 id="group-{{.Channel}}">{{.Heading}}</h2>
+    <p class="total">{{template "tally" .Total}}</p>
+    {{if .OnCards.Count}}<p class="aside">plus {{template "tally" .OnCards}} charged to cards</p>{{end}}
+    {{with .Transfer}}
+    <p class="aside">Transfer: {{if .Sent}}<strong class="sent">sent ✓</strong> {{pesos .Sent.SentCents}}
+      {{- if .Surplus}} · surplus {{pesos .Surplus}}{{else if .Shortfall}} · <strong class="short">shortfall {{pesos .Shortfall}}</strong>{{end}}
+      {{- if and .Tentative (or .Surplus .Shortfall)}} so far{{end}}{{else}}<strong>not sent</strong>{{end}}</p>
+    {{end}}
+  </header>
+  <ul>
+    {{range .Rows}}
+    <li class="row{{if .Paid}} paid{{end}}{{if .Overdue}} overdue{{end}}">
+      <span class="badge tint-{{.Tint}}" aria-hidden="true">{{.Initial}}</span>
+      <div class="what">
+        <p class="name">{{.DisplayName}}</p>
+        <p class="when">{{.When}}</p>
+      </div>
+      <div class="much">
+        {{if .AmountKnown}}<p class="amount">{{pesos .AmountCents}}</p>
+        <p class="pill {{.Status}}">{{if .Paid}}Paid{{else if eq .Status "funded"}}Funded{{else}}Due{{end}}</p>
+        {{else}}<p class="amount unknown">unknown</p>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{else}}
+<p class="empty">No Bills were on the list this month.</p>
+{{end}}
+{{end}}{{end}}

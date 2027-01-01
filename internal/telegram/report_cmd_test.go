@@ -78,7 +78,7 @@ func TestSummaryTotsUpTheMonthPeopleAreWorkingOn(t *testing.T) {
 	assert.Contains(t, text, "Sheena BPI · need ₱103,431.23 <i>(tentative, 4 unknown)</i> · "+
 		"sent ₱205,601.58 (+₱102,170.35)")
 	assert.Contains(t, text, "Sheena PSBank · need ₱0.00 <i>(tentative, 1 unknown)</i> · not sent")
-	assert.Contains(t, text, "<b>To settle ₱106,431.23</b> <i>(10 unknown)</i>")
+	assert.Contains(t, text, "<b>To settle ₱103,431.23</b> <i>(10 unknown)</i>")
 	assert.Contains(t, text, "<b>Cash out ₱3,000.00</b> <i>(2 unknown)</i>")
 }
 

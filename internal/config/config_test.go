@@ -12,6 +12,9 @@ func setValidEnv(t *testing.T) {
 	t.Setenv("TELEGRAM_GROUP_CHAT_ID", "-1001234567890")
 	t.Setenv("ALLOWED_USER_IDS", "111,222")
 	t.Setenv("SQLITE_PATH", "./data/bills.db")
+	t.Setenv("LISTEN_ADDR", "")
+	t.Setenv("COOKIE_SECURE", "")
+	t.Setenv("SCHEDULER_ENABLED", "")
 }
 
 func TestLoad(t *testing.T) {
@@ -27,11 +30,28 @@ func TestLoad(t *testing.T) {
 	assert.True(t, cfg.IsAllowed(111))
 	assert.True(t, cfg.IsAllowed(222))
 	assert.False(t, cfg.IsAllowed(333))
+	assert.Equal(t, ":8080", cfg.ListenAddr)
+	assert.True(t, cfg.CookieSecure, "the session cookie is secure unless told otherwise")
+}
+
+func TestLoadWithoutTelegram(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("TELEGRAM_GROUP_CHAT_ID", "")
+	t.Setenv("ALLOWED_USER_IDS", "")
+	t.Setenv("LISTEN_ADDR", "127.0.0.1:9000")
+	t.Setenv("COOKIE_SECURE", "false")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+
+	assert.Empty(t, cfg.TelegramToken)
+	assert.Equal(t, "127.0.0.1:9000", cfg.ListenAddr)
+	assert.False(t, cfg.CookieSecure)
 }
 
 func TestLoadMissingRequired(t *testing.T) {
 	for _, key := range []string{
-		"TELEGRAM_BOT_TOKEN",
 		"TELEGRAM_GROUP_CHAT_ID",
 		"ALLOWED_USER_IDS",
 		"SQLITE_PATH",

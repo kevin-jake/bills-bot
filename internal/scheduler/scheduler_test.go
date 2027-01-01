@@ -94,6 +94,21 @@ func TestARestartDoesNotOpenTheMonthAgain(t *testing.T) {
 	assert.True(t, done)
 }
 
+func TestWithoutAPosterTheMonthStillOpens(t *testing.T) {
+	db := storagetest.Open(t)
+	tr := tracker.New(db)
+	jobs := scheduler.New(tr, nil)
+
+	jobs.Tick(manila(1, 8, 0))
+	jobs.Tick(manila(15, 8, 0))
+
+	_, err := tr.MonthSnapshot(domain.Month{Year: 2026, Month: time.September})
+	require.NoError(t, err)
+	done, err := tr.JobDone("open:2026-09")
+	require.NoError(t, err)
+	assert.True(t, done)
+}
+
 func TestABotThatWasDownOpensTheMonthLate(t *testing.T) {
 	jobs, _, poster, _ := newScheduler(t)
 
@@ -106,7 +121,7 @@ func TestABotThatWasDownOpensTheMonthLate(t *testing.T) {
 func TestAMonthOpenedByHandIsLeftAlone(t *testing.T) {
 	jobs, tr, poster, _ := newScheduler(t)
 	september := domain.Month{Year: 2026, Month: time.September}
-	_, opened, err := tr.OpenCycle(tracker.Actor{TelegramID: 111, Name: "Kevin"}, september)
+	_, opened, err := tr.OpenCycle(tracker.Actor{ID: 111, Name: "Kevin"}, september)
 	require.NoError(t, err)
 	require.True(t, opened)
 	snap, err := tr.MonthSnapshot(september)
@@ -124,7 +139,7 @@ func TestAMonthOpenedByHandIsLeftAlone(t *testing.T) {
 func TestAMonthOpenedWithoutItsBoardStillGetsOne(t *testing.T) {
 	jobs, tr, poster, _ := newScheduler(t)
 	september := domain.Month{Year: 2026, Month: time.September}
-	_, _, err := tr.OpenCycle(tracker.Actor{TelegramID: 111, Name: "Kevin"}, september)
+	_, _, err := tr.OpenCycle(tracker.Actor{ID: 111, Name: "Kevin"}, september)
 	require.NoError(t, err)
 
 	jobs.Tick(manila(1, 8, 0))
@@ -174,7 +189,7 @@ func TestNothingUnpaidMeansNoReminderAtAll(t *testing.T) {
 	// Nothing due on every bill closes the month, which leaves nothing to nag about.
 	snap, err := tr.MonthSnapshot(domain.Month{Year: 2026, Month: time.September})
 	require.NoError(t, err)
-	kevin := tracker.Actor{TelegramID: 111, Name: "Kevin"}
+	kevin := tracker.Actor{ID: 111, Name: "Kevin"}
 	for _, p := range snap.Payables {
 		_, err := tr.SetAmount(kevin, p.ID, 0)
 		require.NoError(t, err)

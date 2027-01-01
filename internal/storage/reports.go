@@ -40,26 +40,25 @@ func ListBillHistory(db *gorm.DB, billID int64, limit int) ([]HistoryLine, error
 	return lines, nil
 }
 
-// ActorNames maps each Telegram id that has ever acted to the name it last acted under.
-// The audit trail is the only place a person's name is written down — there is no users
-// table, because the allowlist is configuration — so a report that wants to say who paid
-// something reads it from there.
+// ActorNames maps each id that has ever acted to the name it last acted under. The names come
+// from the audit trail rather than the users table, because the oldest rows carry Telegram ids
+// that no user has.
 func ActorNames(db *gorm.DB) (map[int64]string, error) {
 	var rows []struct {
-		ActorTelegramID int64
-		ActorName       string
+		ActorID   int64
+		ActorName string
 	}
 	err := db.Raw(`
-		SELECT actor_telegram_id, actor_name
+		SELECT actor_id, actor_name
 		FROM events
-		WHERE id IN (SELECT MAX(id) FROM events GROUP BY actor_telegram_id)`).Scan(&rows).Error
+		WHERE id IN (SELECT MAX(id) FROM events GROUP BY actor_id)`).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list actor names: %w", err)
 	}
 
 	names := make(map[int64]string, len(rows))
 	for _, row := range rows {
-		names[row.ActorTelegramID] = row.ActorName
+		names[row.ActorID] = row.ActorName
 	}
 	return names, nil
 }

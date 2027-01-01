@@ -49,10 +49,10 @@ func TestSnapshotCounts(t *testing.T) {
 	assert.Equal(t, 1, snap.UnknownCount())
 }
 
-func TestToSettleLeavesOutChargesToCards(t *testing.T) {
+func TestToSettleIsWhatIsLeftToPayWithoutChargesToCards(t *testing.T) {
 	snap := september()
 
-	assert.Equal(t, domain.Tally{Cents: 1963931, Unknown: 1, Count: 3}, snap.ToSettle())
+	assert.Equal(t, domain.Tally{Cents: 1663931, Unknown: 1, Count: 2}, snap.ToSettle())
 	assert.Equal(t, domain.Tally{Cents: 509900, Count: 1}, snap.ChargedToCards())
 }
 

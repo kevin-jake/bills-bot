@@ -108,6 +108,21 @@ func (t *Tracker) OpenSnapshots() ([]domain.Snapshot, error) {
 	return snaps, err
 }
 
+// Months lists the month of every Cycle, oldest first.
+func (t *Tracker) Months() ([]domain.Month, error) {
+	cycles, err := storage.ListCycles(t.db)
+	if err != nil {
+		return nil, err
+	}
+	months := make([]domain.Month, len(cycles))
+	for i, cycle := range cycles {
+		if months[i], err = domain.ParseMonth(cycle.Month); err != nil {
+			return nil, fmt.Errorf("cycle %d has month %q: %w", cycle.ID, cycle.Month, err)
+		}
+	}
+	return months, nil
+}
+
 // RecordBoard remembers where a Cycle's Board was posted. It is bookkeeping about a
 // Telegram message rather than a change to the household's bills, so it leaves no event.
 func (t *Tracker) RecordBoard(cycleID, chatID int64, messageID int) error {

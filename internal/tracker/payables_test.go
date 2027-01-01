@@ -83,7 +83,7 @@ func TestSetAmountAppendsAnEventHoldingTheStateBeforeAndAfter(t *testing.T) {
 	row := lastEvent(t, db)
 	assert.Equal(t, "payable.set_amount", row.Action)
 	assert.Equal(t, "Kevin", row.ActorName)
-	assert.Equal(t, int64(111), row.ActorTelegramID)
+	assert.Equal(t, int64(111), row.ActorID)
 	require.NotNil(t, row.PayableID)
 	assert.Equal(t, p.ID, *row.PayableID)
 	require.NotNil(t, row.CycleID)
@@ -132,27 +132,27 @@ func TestPayableRefusesAnIDItDoesNotKnow(t *testing.T) {
 }
 
 type eventRow struct {
-	Action          string
-	ActorName       string
-	ActorTelegramID int64
-	CycleID         *int64
-	BillID          *int64
-	PayableID       *int64
-	BeforeJSON      string
-	AfterJSON       string
-	OccurredAt      time.Time
+	Action     string
+	ActorName  string
+	ActorID    int64
+	CycleID    *int64
+	BillID     *int64
+	PayableID  *int64
+	BeforeJSON string
+	AfterJSON  string
+	OccurredAt time.Time
 }
 
 func lastEvent(t *testing.T, db *gorm.DB) eventRow {
 	t.Helper()
 	var row eventRow
-	require.NoError(t, db.Raw(`SELECT action, actor_name, actor_telegram_id, cycle_id, bill_id,
+	require.NoError(t, db.Raw(`SELECT action, actor_name, actor_id, cycle_id, bill_id,
 		payable_id, before_json, after_json, occurred_at FROM events ORDER BY id DESC LIMIT 1`).
 		Scan(&row).Error)
 	return row
 }
 
-var sheena = tracker.Actor{TelegramID: 222, Name: "Sheena"}
+var sheena = tracker.Actor{ID: 222, Name: "Sheena"}
 
 func TestMarkPaidRecordsWhoPaid(t *testing.T) {
 	tr, db := newTracker(t)
