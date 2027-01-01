@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -16,6 +17,9 @@ var (
 	ErrAlreadyPaid = errors.New("that is already paid")
 	// ErrTransferEmpty refuses a Transfer of nothing, which would fund bills with no money.
 	ErrTransferEmpty = errors.New("a transfer has to be more than ₱0.00")
+	// ErrDueDateImplausible refuses a corrected Due date nowhere near its Cycle, which is a
+	// slip of the finger rather than what a statement says.
+	ErrDueDateImplausible = errors.New("that Due date is too far from its month")
 )
 
 // AutoPaidBy is the PaidBy recorded when a Payable is paid because its amount was set to
@@ -64,6 +68,24 @@ func MarkPaid(p Payable, by int64, now time.Time) (Payable, error) {
 		return Payable{}, ErrAmountUnknown
 	}
 	p.Status, p.PaidAt, p.PaidBy = StatusPaid, &now, &by
+	return p, nil
+}
+
+// DueDateRange is the first and the last day a Due date may be corrected to in a Cycle for
+// month: from its 1st to the end of the second month after it.
+func DueDateRange(month Month) (first, last time.Time) {
+	return month.Start(), month.Start().AddDate(0, 3, -1)
+}
+
+// SetDueDate corrects when p, a Payable of a Cycle for month, falls due. date is midnight in
+// Manila; the zero time puts p back on its Bill's Due day.
+func SetDueDate(p Payable, month Month, date time.Time) (Payable, error) {
+	first, last := DueDateRange(month)
+	if !date.IsZero() && (date.Before(first) || date.After(last)) {
+		return Payable{}, fmt.Errorf("%w; for %s, pick a day from %s to %s", ErrDueDateImplausible,
+			month.Title(), first.Format("2 Jan 2006"), last.Format("2 Jan 2006"))
+	}
+	p.CorrectedDueDate = date
 	return p, nil
 }
 

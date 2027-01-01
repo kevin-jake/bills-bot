@@ -1,0 +1,79 @@
+{{define "content"}}{{with .Data}}
+<a class="back" href="/cycle/{{.Month}}#payable-{{.ID}}">‹ {{.Month.Title}}</a>
+
+{{template "refused" .Error}}
+
+<section class="group">
+  <header>
+    <h1>{{.DisplayName}}</h1>
+    <p class="total">{{if .AmountKnown}}{{pesos .AmountCents}}{{else}}<span class="unknown">unknown</span>{{end}}</p>
+  </header>
+  <dl class="facts">
+    <div><dt>Status</dt><dd><span class="pill {{.Status}}">{{template "status" .}}</span>
+      {{- if .Paid}}{{if .AutoPaid}} nothing was due{{else}}{{with .PaidByName}} by {{.}}{{end}}{{end}}
+      {{- with .PaidAt}}{{if $.Data.PaidByName}} on{{else}},{{end}} {{day .}}{{end}}{{end}}</dd></div>
+    <div><dt>Due date</dt><dd{{if .Overdue}} class="short"{{end}}>
+      {{- if .Due.IsZero}}none{{else}}{{day .Due}}{{with .Near}} · {{.}}{{end}}{{end}}
+      {{- if not .CorrectedDueDate.IsZero}} <small>corrected{{if not .UsualDue.IsZero}} from {{day .UsualDue}}{{end}}</small>{{end}}</dd></div>
+    <div><dt>Who pays</dt><dd>{{.Account}}{{if .AutoDebited}} <small>by Relay; the bank then collects it on the Due date</small>{{end}}</dd></div>
+  </dl>
+  {{if and .Closed (not .Last)}}<p class="closed">{{.Month.Title}} is closed.</p>{{end}}
+</section>
+
+{{if not .Closed}}
+<section class="group act">
+  {{with .Earlier}}
+  <form method="post" action="/payable/{{$.Data.ID}}/amount">
+    <input type="hidden" name="amount" value="{{pesos .Cents}}">
+    <button>Same as {{if $.Data.EarlierIsLastMonth}}last month{{else}}{{.Month.Title}}{{end}}: {{pesos .Cents}}</button>
+  </form>
+  {{end}}
+  <form method="post" action="/payable/{{.ID}}/amount">
+    <label for="amount">Amount</label>
+    <div class="line">
+      <input id="amount" name="amount" value="{{.Amount}}" inputmode="decimal" autocomplete="off" required aria-describedby="amount-hint">
+      <button{{if or .Earlier .AmountKnown}} class="plain"{{end}}>Save</button>
+    </div>
+    <p class="hint" id="amount-hint">0 means nothing is due, and marks it Paid.</p>
+  </form>
+</section>
+
+{{if not .Paid}}
+<section class="group act">
+  {{if .AmountKnown}}
+  <form method="post" action="/payable/{{.ID}}/paid">
+    <button>{{if .AutoDebited}}Relay sent{{else}}Mark Paid{{end}}</button>
+  </form>
+  {{else}}
+  <p class="hint">Set the amount first. Then you can {{if .AutoDebited}}say the Relay was sent{{else}}mark it Paid{{end}} here.</p>
+  {{end}}
+</section>
+{{end}}
+
+<section class="group act">
+  <form method="post" action="/payable/{{.ID}}/due-date">
+    <label for="date">Due date this month</label>
+    <div class="line">
+      <input id="date" name="date" type="date" value="{{.Date}}" min="{{.FirstDue.Format "2006-01-02"}}" max="{{.LastDue.Format "2006-01-02"}}" required>
+      <button class="plain">Save</button>
+    </div>
+  </form>
+  {{if not .CorrectedDueDate.IsZero}}
+  <form method="post" action="/payable/{{.ID}}/due-date/reset">
+    <button class="plain">{{if .UsualDue.IsZero}}Clear the Due date{{else}}Back to the usual day, {{.UsualDue.Format "2 Jan"}}{{end}}</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{with .Last}}
+<section class="group act">
+  <form method="post" action="/payable/{{$.Data.ID}}/undo">
+    <input type="hidden" name="change" value="{{.ID}}">
+    <button class="plain" aria-describedby="undo-hint">{{$.Data.UndoLabel}}</button>
+    <p class="hint" id="undo-hint">Done by {{.ActorName}} on {{moment .At}}.
+      {{- if $.Data.Closed}} {{$.Data.Month.Title}} is closed, and reopens if this leaves something unpaid.{{end}}</p>
+  </form>
+</section>
+{{end}}
+{{end}}{{end}}

@@ -103,7 +103,7 @@ func TestCleanupMigration(t *testing.T) {
 	assert.Equal(t, `{"amount_cents":2000,"status":"funded","paid_by":null,"paid_at":null}`, *event.BeforeJSON)
 	assert.Equal(t, `{"amount_cents":2000,"status":"paid","paid_by":null,"paid_at":null}`, *event.AfterJSON)
 
-	change, err := tr.Undo(kevin, 20)
+	change, err := tr.Undo(kevin, 20, 0)
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusFunded, change.After.Status)
 	assert.True(t, change.Reopened)

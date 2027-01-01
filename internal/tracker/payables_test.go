@@ -201,7 +201,7 @@ func TestUndoRestoresTheStateBeforeTheLastChange(t *testing.T) {
 	_, err = tr.MarkPaid(kevin, p.ID)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(sheena, p.ID)
+	change, err := tr.Undo(sheena, p.ID, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusDue, change.After.Status)
@@ -212,7 +212,7 @@ func TestUndoRestoresTheStateBeforeTheLastChange(t *testing.T) {
 	assert.Equal(t, "payable.undo", row.Action)
 	assert.Equal(t, "Sheena", row.ActorName)
 
-	again, err := tr.Undo(sheena, p.ID)
+	again, err := tr.Undo(sheena, p.ID, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusPaid, again.After.Status, "a second undo takes back the first")
@@ -224,7 +224,7 @@ func TestUndoCanGoBackToAnUnknownAmount(t *testing.T) {
 	_, err := tr.SetAmount(kevin, p.ID, 0)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(kevin, p.ID)
+	change, err := tr.Undo(kevin, p.ID, 0)
 
 	require.NoError(t, err)
 	assert.False(t, change.After.AmountKnown())
@@ -235,7 +235,7 @@ func TestUndoWithNothingDoneIsRefused(t *testing.T) {
 	tr, _ := newTracker(t)
 	p := payableNamed(t, tr, "Water")
 
-	_, err := tr.Undo(kevin, p.ID)
+	_, err := tr.Undo(kevin, p.ID, 0)
 
 	assert.ErrorIs(t, err, tracker.ErrNothingToUndo)
 }
@@ -249,7 +249,7 @@ func TestUndoFitsTheStatusToTheTransfersAsTheyNowStand(t *testing.T) {
 	require.NoError(t, err)
 
 	// The amount was set while the channel was unfunded, but the Transfer still stands.
-	change, err := tr.Undo(sheena, p.ID)
+	change, err := tr.Undo(sheena, p.ID, 0)
 
 	require.NoError(t, err)
 	assert.False(t, change.After.AmountKnown())
@@ -266,7 +266,7 @@ func TestUndoingAPaymentOnAFundedChannelLeavesItFunded(t *testing.T) {
 	_, err = tr.MarkPaid(sheena, p.ID)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(sheena, p.ID)
+	change, err := tr.Undo(sheena, p.ID, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusFunded, change.After.Status)
@@ -311,7 +311,7 @@ func TestUndoReopensAClosedCycle(t *testing.T) {
 	require.NoError(t, err)
 	last := payEverything(t, tr, snap)
 
-	change, err := tr.Undo(kevin, last.After.ID)
+	change, err := tr.Undo(kevin, last.After.ID, 0)
 
 	require.NoError(t, err)
 	assert.True(t, change.Reopened)

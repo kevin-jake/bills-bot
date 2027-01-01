@@ -105,8 +105,8 @@ func TestUpdatePayableStateWritesNullsBack(t *testing.T) {
 	p := storage.Payable{CycleID: cycle.ID, BillID: bills[0].ID, Status: "due", Channel: bills[0].Channel}
 	require.NoError(t, storage.CreatePayable(db, &p))
 
-	zero, paidBy, paidAt := int64(0), int64(0), time.Now().UTC()
-	p.AmountCents, p.Status, p.PaidBy, p.PaidAt = &zero, "paid", &paidBy, &paidAt
+	zero, paidBy, paidAt, due := int64(0), int64(0), time.Now().UTC(), "2026-09-30"
+	p.AmountCents, p.Status, p.PaidBy, p.PaidAt, p.DueDate = &zero, "paid", &paidBy, &paidAt, &due
 	require.NoError(t, storage.UpdatePayableState(db, &p))
 
 	found, err := storage.FindPayableLine(db, p.ID)
@@ -117,9 +117,11 @@ func TestUpdatePayableStateWritesNullsBack(t *testing.T) {
 	require.NotNil(t, found.AmountCents)
 	assert.Equal(t, int64(0), *found.AmountCents, "zero is stored as zero, not as unknown")
 	require.NotNil(t, found.PaidBy)
+	require.NotNil(t, found.DueDate)
+	assert.Equal(t, due, *found.DueDate)
 
 	amount := int64(249900)
-	p.AmountCents, p.Status, p.PaidBy, p.PaidAt = &amount, "due", nil, nil
+	p.AmountCents, p.Status, p.PaidBy, p.PaidAt, p.DueDate = &amount, "due", nil, nil, nil
 	require.NoError(t, storage.UpdatePayableState(db, &p))
 
 	found, err = storage.FindPayableLine(db, p.ID)
@@ -128,6 +130,7 @@ func TestUpdatePayableStateWritesNullsBack(t *testing.T) {
 	assert.Equal(t, int64(249900), *found.AmountCents)
 	assert.Nil(t, found.PaidBy, "clearing who paid writes NULL")
 	assert.Nil(t, found.PaidAt)
+	assert.Nil(t, found.DueDate)
 }
 
 func TestFindPayableLineAndTransferReturnNilWhenMissing(t *testing.T) {

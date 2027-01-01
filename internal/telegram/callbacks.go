@@ -128,7 +128,7 @@ func (b *Bot) markPaid(query *tgbotapi.CallbackQuery, payableID int64) {
 // message announcing that a month closed, which is how a closed month is reopened, so it
 // does not refuse a closed Cycle.
 func (b *Bot) undoPayable(query *tgbotapi.CallbackQuery, payableID int64) {
-	change, err := b.tracker.Undo(actorOfUser(query.From), payableID)
+	change, err := b.tracker.Undo(actorOfUser(query.From), payableID, 0)
 	if !b.refusePayableChange(query, payableID, err) {
 		return
 	}

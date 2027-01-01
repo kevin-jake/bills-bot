@@ -238,7 +238,7 @@ func (b *Bot) applyShortcut(actor tracker.Actor, p domain.Payable, action board.
 				domain.FormatPesos(*change.After.AmountCents) + " is paid. — " + who, change, nil
 		}
 	case board.MatchUndo:
-		if change, err = b.tracker.Undo(actor, p.ID); err == nil {
+		if change, err = b.tracker.Undo(actor, p.ID, 0); err == nil {
 			return "↩ Undone: " + html.EscapeString(menuTitle(change.After)) + " — " + who, change, nil
 		}
 	}

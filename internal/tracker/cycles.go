@@ -233,9 +233,16 @@ func toDomainPayable(line storage.PayableLine) domain.Payable {
 	if line.DueDay != nil {
 		p.DueDay = *line.DueDay
 	}
-	if line.DueDate != nil {
-		// The schema refuses anything that is not a date, so there is no error to report.
-		p.CorrectedDueDate, _ = time.ParseInLocation(time.DateOnly, *line.DueDate, domain.Manila)
-	}
+	p.CorrectedDueDate = toDueDate(line.DueDate)
 	return p
+}
+
+// toDueDate reads a stored Due date; nil is the zero time, for no correction.
+func toDueDate(stored *string) time.Time {
+	if stored == nil {
+		return time.Time{}
+	}
+	// The schema refuses anything that is not a date, so there is no error to report.
+	date, _ := time.ParseInLocation(time.DateOnly, *stored, domain.Manila)
+	return date
 }

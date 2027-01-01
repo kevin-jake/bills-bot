@@ -63,7 +63,7 @@ small { font-size: .8125rem; font-weight: 400; }
 .bar { display: flex; align-items: center; min-height: 3.25rem; }
 .bar nav { display: flex; }
 .bar .icon { margin-left: auto; }
-.bar nav a, .quiet {
+.bar nav a, .quiet, .back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -128,9 +128,10 @@ small { font-size: .8125rem; font-weight: 400; }
 }
 .others li + li { margin-top: .5rem; }
 
-/* One person's work from one account */
+/* One person's work from one account, or one thing to do on a page */
 .group { margin-top: .875rem; background: var(--card); border-radius: 18px; }
 .group header {
+  border-radius: 18px 18px 0 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .125rem .75rem;
@@ -139,10 +140,13 @@ small { font-size: .8125rem; font-weight: 400; }
   border-bottom: 1px solid var(--line);
 }
 .group h2 { font-size: 1.0625rem; font-weight: 700; }
+.group h1 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; }
 .total { font-weight: 700; text-align: right; }
 .total small { display: block; }
 .aside { grid-column: 1 / -1; color: var(--muted); font-size: .875rem; }
 .aside small { font-size: inherit; }
+a.aside { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: -.5rem; text-decoration: none; }
+a.aside::after { content: "›"; padding-left: .75rem; font-size: 1.375rem; line-height: 1; }
 .sent { color: var(--done-ink); }
 .short { color: var(--red); }
 
@@ -152,14 +156,18 @@ small { font-size: .8125rem; font-weight: 400; }
   gap: .75rem;
   align-items: center;
   padding: .625rem 1rem;
+  color: inherit;
+  text-decoration: none;
 }
-.row:last-child { padding-bottom: .875rem; }
+li:last-child .row { padding-bottom: .875rem; border-radius: 0 0 18px 18px; }
+/* The row or group just changed */
+li:target .row, .group header:has(:target) { box-shadow: inset 4px 0 var(--pen); }
 .name { font-weight: 550; line-height: 1.3; }
 .when { color: var(--muted); font-size: .875rem; }
 .overdue .when { color: var(--red); font-weight: 600; }
 .much { text-align: right; }
 .amount { white-space: nowrap; font-weight: 550; }
-.amount.unknown { color: var(--muted); font-weight: 400; font-style: italic; }
+.unknown { color: var(--muted); font-weight: 400; font-style: italic; }
 .paid .name { text-decoration: line-through; }
 .paid .name, .paid .amount { color: var(--muted); font-weight: 400; }
 .paid .badge { opacity: .45; }
@@ -194,6 +202,33 @@ small { font-size: .8125rem; font-weight: 400; }
 .tint-5 { background: #0f6f80; }
 .tint-6 { background: #a8326b; }
 .tint-7 { background: #56607a; }
+
+/* One Payable, or one Transfer */
+.facts { padding: .75rem 1rem .875rem; }
+.facts div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .75rem; }
+.facts div + div { margin-top: .5rem; }
+.facts dt { color: var(--muted); }
+.facts small { display: block; color: var(--muted); }
+.closed { padding: 0 1rem .875rem; color: var(--muted); }
+.act { display: grid; gap: .875rem; padding: 1rem; }
+.act form { display: grid; gap: .375rem; }
+.act label { font-weight: 600; }
+.act .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.hint { color: var(--muted); font-size: .875rem; }
+.refused { padding: .75rem 1rem; border: 1px solid var(--red); border-radius: 12px; color: var(--red); font-weight: 600; }
+
+.act input, .act button, .note form button {
+  min-height: 48px;
+  padding: .375rem 1rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  font: inherit;
+}
+.act input { width: 100%; background: var(--card); color: var(--ink); }
+.act button { border-color: var(--pen); background: var(--pen); color: var(--card); font-weight: 650; cursor: pointer; }
+.act button.plain { background: none; color: var(--pen); }
+.note form button { margin-top: 1rem; border-color: var(--note-ink); background: none; color: inherit; font-weight: 650; cursor: pointer; }
+.act button:disabled, .note button:disabled { opacity: .5; }
 
 .empty { margin-top: 1rem; color: var(--muted); }
 

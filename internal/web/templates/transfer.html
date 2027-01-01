@@ -1,0 +1,41 @@
+{{define "content"}}{{with .Data}}
+<a class="back" href="/cycle/{{.Month}}#group-{{.Channel}}">‹ {{.Month.Title}}</a>
+
+{{template "refused" .Error}}
+
+<section class="group">
+  <header>
+    <h1>Transfer to {{.Account}}</h1>
+  </header>
+  <dl class="facts">
+    <div><dt>Needed</dt><dd>{{pesos .Need.Cents}}
+      {{- if .Tentative}} <small>so far; {{.Need.Unknown}} of {{.Need.Count}} amounts still unknown</small>{{end}}</dd></div>
+    <div><dt>Sent</dt><dd>{{with .Sent}}{{pesos .SentCents}} <small>by {{$.Data.SentBy}} on {{day .SentAt}}</small>{{else}}not sent{{end}}</dd></div>
+    {{if .Surplus}}<div><dt>Surplus</dt><dd>{{pesos .Surplus}}{{if .Tentative}} <small>so far</small>{{end}}</dd></div>{{end}}
+    {{if .Shortfall}}<div><dt>Shortfall</dt><dd class="short">{{pesos .Shortfall}}{{if .Tentative}} <small>so far</small>{{end}}</dd></div>{{end}}
+  </dl>
+  {{if .Closed}}<p class="closed">{{.Month.Title}} is closed.</p>{{end}}
+</section>
+
+{{if not .Closed}}
+<section class="group act">
+  <form method="post" action="/cycle/{{.Month}}/transfer/{{.Channel}}">
+    <label for="amount">{{if .Sent}}Amount sent in all{{else}}Amount sent{{end}}</label>
+    <div class="line">
+      <input id="amount" name="amount" value="{{.Amount}}" inputmode="decimal" autocomplete="off" required{{if .Sent}} aria-describedby="amount-hint"{{end}}>
+      <button>Record</button>
+    </div>
+    {{with .Sent}}<p class="hint" id="amount-hint">This replaces the {{pesos .SentCents}} already recorded.</p>{{end}}
+  </form>
+</section>
+
+{{if .Sent}}
+<section class="group act">
+  <form method="post" action="/cycle/{{.Month}}/transfer/{{.Channel}}/undo">
+    <button class="plain" aria-describedby="undo-hint">Undo this Transfer</button>
+    <p class="hint" id="undo-hint">What it funded goes back to Due. What is already Paid stays Paid.</p>
+  </form>
+</section>
+{{end}}
+{{end}}
+{{end}}{{end}}

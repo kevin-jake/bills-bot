@@ -18,6 +18,8 @@ var (
 	ErrCycleClosed = errors.New("that month is closed")
 	// ErrNothingToUndo means nobody has done anything to the Payable yet.
 	ErrNothingToUndo = errors.New("there is nothing to undo")
+	// ErrChangedSince means an Undo named a change that is no longer the latest.
+	ErrChangedSince = errors.New("that bill has changed since; look again before undoing")
 )
 
 // PayableState is the part of a Payable a use case changes. It is what every payable.*
@@ -27,10 +29,31 @@ type PayableState struct {
 	Status      string     `json:"status"`
 	PaidBy      *int64     `json:"paid_by"`
 	PaidAt      *time.Time `json:"paid_at"`
+	// DueDate is the corrected Due date, "YYYY-MM-DD", or nil while the Bill's Due day stands.
+	// Events from before Due dates could be corrected do not have it.
+	DueDate *string `json:"due_date"`
 }
 
 func stateOf(p domain.Payable) PayableState {
-	return PayableState{AmountCents: p.AmountCents, Status: string(p.Status), PaidBy: p.PaidBy, PaidAt: p.PaidAt}
+	state := PayableState{AmountCents: p.AmountCents, Status: string(p.Status), PaidBy: p.PaidBy, PaidAt: p.PaidAt}
+	if !p.CorrectedDueDate.IsZero() {
+		date := p.CorrectedDueDate.Format(time.DateOnly)
+		state.DueDate = &date
+	}
+	return state
+}
+
+// writeState stores everything about p that a use case may have changed.
+func writeState(tx *gorm.DB, p domain.Payable) error {
+	state := stateOf(p)
+	return storage.UpdatePayableState(tx, &storage.Payable{
+		ID:          p.ID,
+		AmountCents: state.AmountCents,
+		DueDate:     state.DueDate,
+		Status:      state.Status,
+		PaidAt:      state.PaidAt,
+		PaidBy:      state.PaidBy,
+	})
 }
 
 // Change is what a Payable use case did: the Payable before and after, and its Cycle as it
@@ -82,13 +105,29 @@ func (t *Tracker) MarkPaid(actor Actor, payableID int64) (Change, error) {
 		})
 }
 
+// SetDueDate corrects when a Payable falls due, for a month whose statement says otherwise.
+// The zero date clears the correction, back to the Bill's Due day.
+func (t *Tracker) SetDueDate(actor Actor, payableID int64, date time.Time) (Change, error) {
+	return t.changePayable(actor, payableID, "payable.set_due_date", false,
+		func(tx *gorm.DB, before domain.Payable) (domain.Payable, error) {
+			snap, err := readSnapshotByID(tx, before.CycleID)
+			if err != nil {
+				return domain.Payable{}, err
+			}
+			return domain.SetDueDate(before, snap.Cycle.Month, date)
+		})
+}
+
 // Undo puts a Payable back as it was before the last thing done to it. An Undo is itself
 // something done to the Payable, so a second Undo reverses the first. The Payable's status
 // is then fitted to the Transfers as they stand now, because Undo never touches a Transfer.
 //
 // Undo is the one change a closed Cycle accepts, since taking back the payment that closed
 // a month is exactly how a month is reopened.
-func (t *Tracker) Undo(actor Actor, payableID int64) (Change, error) {
+//
+// seen is the LastChange the actor was shown, and anything newer refuses the Undo: otherwise
+// it would take back what the other person did meanwhile. 0 takes back whatever is latest.
+func (t *Tracker) Undo(actor Actor, payableID, seen int64) (Change, error) {
 	return t.changePayable(actor, payableID, "payable.undo", true,
 		func(tx *gorm.DB, before domain.Payable) (domain.Payable, error) {
 			last, err := storage.LatestPayableEvent(tx, payableID)
@@ -98,7 +137,11 @@ func (t *Tracker) Undo(actor Actor, payableID int64) (Change, error) {
 			if last == nil || last.BeforeJSON == nil {
 				return domain.Payable{}, fmt.Errorf("%w: %s", ErrNothingToUndo, before.BillName)
 			}
-			var earlier PayableState
+			if seen != 0 && last.ID != seen {
+				return domain.Payable{}, fmt.Errorf("%w: %s", ErrChangedSince, before.BillName)
+			}
+			// An event that says nothing about the Due date leaves it as it is.
+			earlier := PayableState{DueDate: stateOf(before).DueDate}
 			if err := json.Unmarshal([]byte(*last.BeforeJSON), &earlier); err != nil {
 				return domain.Payable{}, fmt.Errorf("read event %d to undo it: %w", last.ID, err)
 			}
@@ -108,12 +151,70 @@ func (t *Tracker) Undo(actor Actor, payableID int64) (Change, error) {
 			restored.Status = domain.Status(earlier.Status)
 			restored.PaidBy = earlier.PaidBy
 			restored.PaidAt = earlier.PaidAt
+			restored.CorrectedDueDate = toDueDate(earlier.DueDate)
 			sent, err := transferSent(tx, before)
 			if err != nil {
 				return domain.Payable{}, err
 			}
 			return domain.FitToTransfers(restored, sent), nil
 		})
+}
+
+// LastChange is the thing done to a Payable that Undo would take back.
+type LastChange struct {
+	ID int64
+	// Action is the event's, such as "payable.mark_paid".
+	Action    string
+	ActorName string
+	At        time.Time
+}
+
+// LastChange reads what Undo would take back, or nil when there is nothing.
+func (t *Tracker) LastChange(payableID int64) (*LastChange, error) {
+	last, err := storage.LatestPayableEvent(t.db, payableID)
+	if err != nil || last == nil || last.BeforeJSON == nil {
+		return nil, err
+	}
+	return &LastChange{ID: last.ID, Action: last.Action, ActorName: last.ActorName, At: last.OccurredAt}, nil
+}
+
+// EarlierAmount is what a Bill came to in an earlier Cycle.
+type EarlierAmount struct {
+	Month domain.Month
+	Cents int64
+}
+
+// EarlierAmount reads what a Payable's Bill came to in the most recent earlier Cycle that has
+// an amount for it, or nil when none does.
+func (t *Tracker) EarlierAmount(payableID int64) (*EarlierAmount, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	var earlier *EarlierAmount
+	err := t.db.Transaction(func(tx *gorm.DB) error {
+		p, snap, err := readPayable(tx, payableID)
+		if err != nil {
+			return err
+		}
+		// Newest month first; a limit of -1 is none.
+		lines, err := storage.ListBillHistory(tx, p.BillID, -1)
+		if err != nil {
+			return err
+		}
+		for _, line := range lines {
+			if line.Month >= snap.Cycle.Month.String() || line.AmountCents == nil {
+				continue
+			}
+			month, err := domain.ParseMonth(line.Month)
+			if err != nil {
+				return fmt.Errorf("payable %d is in month %q: %w", line.ID, line.Month, err)
+			}
+			earlier = &EarlierAmount{Month: month, Cents: *line.AmountCents}
+			return nil
+		}
+		return nil
+	})
+	return earlier, err
 }
 
 // changePayable is the shape every Payable use case shares: read the Payable, apply a
@@ -138,13 +239,7 @@ func (t *Tracker) changePayable(actor Actor, payableID int64, action string, all
 		if err != nil {
 			return err
 		}
-		if err := storage.UpdatePayableState(tx, &storage.Payable{
-			ID:          after.ID,
-			AmountCents: after.AmountCents,
-			Status:      string(after.Status),
-			PaidAt:      after.PaidAt,
-			PaidBy:      after.PaidBy,
-		}); err != nil {
+		if err := writeState(tx, after); err != nil {
 			return err
 		}
 		if err := appendEvent(tx, actor, action, event{

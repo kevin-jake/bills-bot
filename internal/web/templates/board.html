@@ -1,5 +1,3 @@
-{{define "tally"}}{{pesos .Cents}}{{if .Unknown}} <small>+ {{.Unknown}} unknown</small>{{end}}{{end}}
-
 {{define "content"}}{{with .Data}}
 <section class="note" aria-labelledby="month">
   <div class="month">
@@ -27,14 +25,14 @@
     <p class="total">{{template "tally" .Total}}</p>
     {{if .OnCards.Count}}<p class="aside">plus {{template "tally" .OnCards}} charged to cards</p>{{end}}
     {{with .Transfer}}
-    <p class="aside">Transfer: {{if .Sent}}<strong class="sent">sent ✓</strong> {{pesos .Sent.SentCents}}
+    <a class="aside" href="/cycle/{{$.Data.Snap.Cycle.Month}}/transfer/{{.Channel}}"><span>Transfer: {{if .Sent}}<strong class="sent">sent ✓</strong> {{pesos .Sent.SentCents}}
       {{- if .Surplus}} · surplus {{pesos .Surplus}}{{else if .Shortfall}} · <strong class="short">shortfall {{pesos .Shortfall}}</strong>{{end}}
-      {{- if and .Tentative (or .Surplus .Shortfall)}} so far{{end}}{{else}}<strong>not sent</strong>{{end}}</p>
+      {{- if and .Tentative (or .Surplus .Shortfall)}} so far{{end}}{{else}}<strong>not sent</strong>{{end}}</span></a>
     {{end}}
   </header>
   <ul>
     {{range .Rows}}
-    <li class="row{{if .Paid}} paid{{end}}{{if .Overdue}} overdue{{end}}">
+    <li id="payable-{{.ID}}"><a class="row{{if .Paid}} paid{{end}}{{if .Overdue}} overdue{{end}}" href="/payable/{{.ID}}">
       <span class="badge tint-{{.Tint}}" aria-hidden="true">{{.Initial}}</span>
       <div class="what">
         <p class="name">{{.DisplayName}}</p>
@@ -42,14 +40,15 @@
       </div>
       <div class="much">
         {{if .AmountKnown}}<p class="amount">{{pesos .AmountCents}}</p>
-        <p class="pill {{.Status}}">{{if .Paid}}Paid{{else if eq .Status "funded"}}Funded{{else}}Due{{end}}</p>
+        <p class="pill {{.Status}}">{{template "status" .}}</p>
         {{else}}<p class="amount unknown">unknown</p>{{end}}
       </div>
-    </li>
+    </a></li>
     {{end}}
   </ul>
 </section>
 {{else}}
 <p class="empty">No Bills were on the list this month.</p>
 {{end}}
+{{with .CanOpen}}<div class="act">{{template "open-month" .}}</div>{{end}}
 {{end}}{{end}}

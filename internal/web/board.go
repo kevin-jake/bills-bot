@@ -22,6 +22,8 @@ type boardPage struct {
 	Previous, Next *domain.Month
 	// OtherOpen are the other Cycles that still have something unpaid.
 	OtherOpen []openCycle
+	// CanOpen is the month the newest Cycle's Board offers to open, or nil.
+	CanOpen *domain.Month
 }
 
 type boardGroup struct {
@@ -35,8 +37,10 @@ type boardRow struct {
 	domain.Payable
 	Initial string
 	// Tint picks one of the badge colours in app.css.
-	Tint    int64
-	When    string
+	Tint int64
+	When string
+	// Near says how far off the Due date is, while that matters.
+	Near    string
 	Overdue bool
 }
 
@@ -48,8 +52,10 @@ type openCycle struct {
 func (s *server) currentBoard(w http.ResponseWriter, r *http.Request) {
 	snap, err := s.tracker.CurrentSnapshot()
 	if errors.Is(err, tracker.ErrNoCycle) {
-		s.message(w, r, http.StatusOK, "No month is open yet",
-			"Each month opens by itself on the 1st, with every Bill on the list and its amount blank.")
+		s.render(w, r, http.StatusOK, "message", "No month is open yet", notice{
+			Text:    "Each month opens by itself on the 1st, with every Bill on the list and its amount blank.",
+			CanOpen: canOpen(nil, s.now()),
+		})
 		return
 	}
 	s.showBoard(w, r, snap, err)
@@ -66,6 +72,35 @@ func (s *server) monthBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.showBoard(w, r, snap, err)
+}
+
+// openCycle opens the month a button offered, which can be the one after this but no later.
+func (s *server) openCycle(w http.ResponseWriter, r *http.Request) {
+	month, err := domain.ParseMonth(r.PostFormValue("month"))
+	thisMonth := domain.MonthOf(s.now())
+	if err != nil || (month != thisMonth && month != thisMonth.Next()) {
+		s.message(w, r, http.StatusUnprocessableEntity, "That month cannot be opened",
+			fmt.Sprintf("Only %s and %s can be.", thisMonth.Title(), thisMonth.Next().Title()))
+		return
+	}
+	if _, _, err := s.tracker.OpenCycle(actorOf(r), month); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	backToBoard(w, r, month, "month")
+}
+
+// canOpen picks the month to offer to open: this one, or else the next, or nil when months,
+// every Cycle's, has both.
+func canOpen(months []domain.Month, now time.Time) *domain.Month {
+	month := domain.MonthOf(now)
+	if slices.Contains(months, month) {
+		month = month.Next()
+	}
+	if slices.Contains(months, month) {
+		return nil
+	}
+	return &month
 }
 
 // showBoard renders the Board of snap, or the error that came of reading it.
@@ -99,6 +134,8 @@ func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Sna
 	}
 	if at >= 0 && at+1 < len(months) {
 		page.Next = &months[at+1]
+	} else {
+		page.CanOpen = canOpen(months, now)
 	}
 	for _, other := range open {
 		unpaid := len(other.Payables) - other.PaidCount()
@@ -110,7 +147,7 @@ func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Sna
 	for _, group := range snap.BoardGroups() {
 		heading := "Kevin pays"
 		if group.Channel.IsSheena() {
-			heading = strings.Replace(group.Channel.Label(), " ", " · ", 1)
+			heading = accountName(group.Channel)
 		}
 		rows := make([]boardRow, len(group.Payables))
 		for i, p := range group.Payables {
@@ -119,6 +156,11 @@ func newBoardPage(snap domain.Snapshot, months []domain.Month, open []domain.Sna
 		page.Groups = append(page.Groups, boardGroup{BoardGroup: group, Heading: heading, Rows: rows})
 	}
 	return page
+}
+
+// accountName writes who pays through c and from which account, as in "Sheena · BDO".
+func accountName(c domain.Channel) string {
+	return strings.Replace(c.Label(), " ", " · ", 1)
 }
 
 // badgeTints is how many .tint-N classes app.css has.
@@ -141,8 +183,8 @@ func newBoardRow(p domain.Payable, month domain.Month, now time.Time) boardRow {
 	if !due.IsZero() && !p.Paid() {
 		days := daysUntil(due, now)
 		row.Overdue = days < 0
-		if near := nearness(days); near != "" {
-			parts = append(parts, near)
+		if row.Near = nearness(days); row.Near != "" {
+			parts = append(parts, row.Near)
 		}
 	}
 	if p.AutoDebited {

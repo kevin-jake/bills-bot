@@ -25,14 +25,20 @@ var files embed.FS
 
 // pages holds each page parsed together with the layout it sits in.
 var pages = map[string]*template.Template{
-	"board":   parsePage("board"),
-	"login":   parsePage("login"),
-	"message": parsePage("message"),
+	"board":    parsePage("board"),
+	"login":    parsePage("login"),
+	"message":  parsePage("message"),
+	"payable":  parsePage("payable"),
+	"transfer": parsePage("transfer"),
 }
 
 func parsePage(name string) *template.Template {
 	return template.Must(template.New("layout.html").
-		Funcs(template.FuncMap{"pesos": domain.FormatPesos}).
+		Funcs(template.FuncMap{
+			"pesos":  domain.FormatPesos,
+			"day":    func(t time.Time) string { return t.In(domain.Manila).Format("2 Jan 2006") },
+			"moment": func(t time.Time) string { return t.In(domain.Manila).Format("2 Jan 2006, 3:04 pm") },
+		}).
 		ParseFS(files, "templates/layout.html", "templates/"+name+".html"))
 }
 
@@ -79,6 +85,16 @@ func newHandler(tr *tracker.Tracker, now func() time.Time, cookieSecure bool) ht
 	signedIn := http.NewServeMux()
 	signedIn.HandleFunc("GET /{$}", s.currentBoard)
 	signedIn.HandleFunc("GET /cycle/{month}", s.monthBoard)
+	signedIn.HandleFunc("POST /cycle", s.openCycle)
+	signedIn.HandleFunc("GET /payable/{id}", s.payable)
+	signedIn.HandleFunc("POST /payable/{id}/amount", s.changePayable(s.setAmount))
+	signedIn.HandleFunc("POST /payable/{id}/due-date", s.changePayable(s.setDueDate))
+	signedIn.HandleFunc("POST /payable/{id}/due-date/reset", s.changePayable(s.resetDueDate))
+	signedIn.HandleFunc("POST /payable/{id}/paid", s.changePayable(s.markPaid))
+	signedIn.HandleFunc("POST /payable/{id}/undo", s.changePayable(s.undo))
+	signedIn.HandleFunc("GET /cycle/{month}/transfer/{channel}", s.transfer)
+	signedIn.HandleFunc("POST /cycle/{month}/transfer/{channel}", s.changeTransfer(s.recordTransfer))
+	signedIn.HandleFunc("POST /cycle/{month}/transfer/{channel}/undo", s.changeTransfer(s.undoTransfer))
 	signedIn.HandleFunc("POST /logout", s.signOut)
 
 	public := http.NewServeMux()
@@ -168,9 +184,16 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	}
 }
 
+// notice is what the message page is given.
+type notice struct {
+	Text string
+	// CanOpen is a month to offer to open, or nil.
+	CanOpen *domain.Month
+}
+
 // message shows a page that only says something, under title.
 func (s *server) message(w http.ResponseWriter, r *http.Request, status int, title, text string) {
-	s.render(w, r, status, "message", title, text)
+	s.render(w, r, status, "message", title, notice{Text: text})
 }
 
 // fail answers an error that is the server's own. The details go to the log only.

@@ -1,3 +1,14 @@
+{{define "tally"}}{{pesos .Cents}}{{if .Unknown}} <small>+ {{.Unknown}} unknown</small>{{end}}{{end}}
+
+{{- define "status"}}{{if .Paid}}Paid{{else if eq .Status "funded"}}Funded{{else}}Due{{end}}{{end}}
+
+{{- define "refused"}}{{with .}}<p class="refused" role="alert">{{.}}</p>{{end}}{{end}}
+
+{{- define "open-month"}}<form method="post" action="/cycle">
+  <input type="hidden" name="month" value="{{.}}">
+  <button class="plain">Open {{.Title}}</button>
+</form>{{end -}}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,6 +16,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Bills</title>
 <script src="/static/theme.js"></script>
+<script src="/static/forms.js" defer></script>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="icon" href="/static/icon.svg">
 </head>

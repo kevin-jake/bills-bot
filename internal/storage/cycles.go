@@ -157,14 +157,15 @@ func FindPayableLine(db *gorm.DB, id int64) (*PayableLine, error) {
 	return &found[0], nil
 }
 
-// UpdatePayableState writes a Payable's amount and where it stands. The Bill, Cycle and
-// channel snapshot are never rewritten here.
+// UpdatePayableState writes a Payable's amount, corrected Due date and where it stands. The
+// Bill, Cycle and channel snapshot are never rewritten here.
 func UpdatePayableState(db *gorm.DB, p *Payable) error {
 	p.UpdatedAt = time.Now().UTC()
 	// A map rather than the struct, so that nil pointers are written as NULL instead of
 	// being skipped as zero values.
 	err := db.Model(&Payable{}).Where("id = ?", p.ID).Updates(map[string]any{
 		"amount_cents": p.AmountCents,
+		"due_date":     p.DueDate,
 		"status":       p.Status,
 		"paid_at":      p.PaidAt,
 		"paid_by":      p.PaidBy,

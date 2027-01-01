@@ -152,13 +152,7 @@ func moveStatus(tx *gorm.DB, actor Actor, snap domain.Snapshot, channel domain.C
 		}
 		after := p
 		after.Status = to
-		if err := storage.UpdatePayableState(tx, &storage.Payable{
-			ID:          after.ID,
-			AmountCents: after.AmountCents,
-			Status:      string(after.Status),
-			PaidAt:      after.PaidAt,
-			PaidBy:      after.PaidBy,
-		}); err != nil {
+		if err := writeState(tx, after); err != nil {
 			return nil, err
 		}
 		if err := appendEvent(tx, actor, action, event{
