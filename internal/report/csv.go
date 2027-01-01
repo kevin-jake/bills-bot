@@ -15,17 +15,17 @@ import (
 )
 
 // The exports are the way out of the database that ADR 0001 promises in return for the
-// bot being the system of record. They are written for a spreadsheet rather than for
-// reading in the chat: plain numbers with no ₱ or thousands commas, dates in Manila, one
-// row per Payable or per account, every month the bot has ever opened.
+// SQLite being the system of record. They are written for a spreadsheet rather than for
+// reading: plain numbers with no ₱ or thousands commas, dates in Manila, one row per Payable
+// or per account, every month there has ever been.
 
-// PayablesFile and TransfersFile are the names the documents arrive under.
+// PayablesFile and TransfersFile are the names the downloads are saved under.
 const (
 	PayablesFile  = "bills_export.csv"
 	TransfersFile = "transfers_export.csv"
 )
 
-// PayablesCSV writes every Payable of every Cycle, oldest month first and in Board order
+// PayablesCSV writes every Payable of every Cycle, oldest month first and in list order
 // within a month.
 func PayablesCSV(snaps []domain.Snapshot, names domain.Names) []byte {
 	rows := [][]string{{"month", "section", "bill", "channel", "card", "due_date", "amount", "status",
@@ -51,8 +51,8 @@ func PayablesCSV(snaps []domain.Snapshot, names domain.Names) []byte {
 
 // TransfersCSV writes one row per account per month that had anything on it, whether or
 // not the money was sent. Required is what the account's Payables came to; a month with an
-// amount still missing is counted as far as it is known, which the summary marks tentative
-// and a spreadsheet cannot.
+// amount still missing is counted as far as it is known, which the Board marks as so far and
+// a spreadsheet cannot.
 func TransfersCSV(snaps []domain.Snapshot, names domain.Names) []byte {
 	rows := [][]string{{"month", "channel", "required", "sent", "sent_at", "sent_by"}}
 	for _, snap := range snaps {

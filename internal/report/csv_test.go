@@ -29,7 +29,7 @@ func TestPayablesCSV(t *testing.T) {
 		"month,section,bill,channel,card,due_date,amount,status,paid_at,paid_by",
 		"2026-08,Utilities,Batelec,Kevin,,,0.00,paid,2026-08-01 08:00,nobody",
 		"2026-09,BDO,BDO JCB CC,Sheena BDO,,2026-09-05,,due,,",
-		"2026-09,BDO,BDO Home Loan,Sheena BDO,,2026-09-25,16639.31,funded,,",
+		"2026-09,BDO,BDO Home Loan,Sheena BDO,,2026-09-25,12345.67,funded,,",
 		"2026-09,Utilities,Internet PLDT,Charged to card,RCBC Visa Airmiles,,5099.00,due,,",
 		"2026-09,Utilities,Water & Sewer,Kevin,,,840.50,paid,2026-09-15 09:03,Sheena",
 		"",
@@ -46,7 +46,7 @@ func TestTransfersCSVCoversTheAccountsInUseWhetherOrNotMoneyWasSent(t *testing.T
 
 	want := strings.Join([]string{
 		"month,channel,required,sent,sent_at,sent_by",
-		"2026-09,Sheena BDO,16639.31,17000.00,2026-09-14 20:15,Kevin",
+		"2026-09,Sheena BDO,12345.67,17000.00,2026-09-14 20:15,Kevin",
 		"2026-09,Sheena BPI,9361.00,,,",
 		"",
 	}, "\n")

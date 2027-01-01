@@ -111,14 +111,12 @@ func (s *server) recordTransfer(r *http.Request, snap domain.Snapshot, line doma
 	if err != nil {
 		return err
 	}
-	_, err = s.tracker.RecordTransfer(actorOf(r), snap.Cycle.ID, line.Channel, cents)
-	return err
+	return s.tracker.RecordTransfer(actorOf(r), snap.Cycle.ID, line.Channel, cents)
 }
 
 func (s *server) undoTransfer(r *http.Request, _ domain.Snapshot, line domain.TransferLine) error {
 	if line.Sent == nil {
 		return tracker.ErrTransferUnknown
 	}
-	_, err := s.tracker.UndoTransfer(actorOf(r), line.Sent.ID)
-	return err
+	return s.tracker.UndoTransfer(actorOf(r), line.Sent.ID)
 }

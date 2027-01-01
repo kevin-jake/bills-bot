@@ -39,57 +39,8 @@ func TestOnlyChargedToCardRequiresACard(t *testing.T) {
 }
 
 func TestChannelLabel(t *testing.T) {
-	tests := []struct {
-		name     string
-		channel  domain.Channel
-		cardName string
-		want     string
-	}{
-		{"kevin pays directly", domain.KevinDirect, "", "Kevin"},
-		{"one of sheena's accounts", domain.SheenaBDO, "", "Sheena BDO"},
-		{"psbank keeps its capitals", domain.SheenaPSBank, "", "Sheena PSBank"},
-		{"a card names the statement", domain.ChargedToCard, "RCBC Visa Airmiles", "→ RCBC Visa Airmiles"},
-		{"a card with no name still reads", domain.ChargedToCard, "", "Charged to card"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, domain.ChannelLabel(tt.channel, tt.cardName))
-		})
-	}
-}
-
-func TestParseChannel(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  domain.Channel
-	}{
-		{"stored value", "kevin_direct", domain.KevinDirect},
-		{"spoken value", "Kevin", domain.KevinDirect},
-		{"stored sheena value", "sheena_bdo", domain.SheenaBDO},
-		{"spoken sheena value", "Sheena BDO", domain.SheenaBDO},
-		{"bank alone", "bpi", domain.SheenaBPI},
-		{"psbank abbreviated", "psb", domain.SheenaPSBank},
-		{"hyphenated", "Sheena-PSBank", domain.SheenaPSBank},
-		{"card", "card", domain.ChargedToCard},
-		{"card spelled out", "charged to card", domain.ChargedToCard},
-		{"surrounding space", "  sheena bpi  ", domain.SheenaBPI},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := domain.ParseChannel(tt.input)
-
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
-func TestParseChannelRefusesNonsenseAndSaysWhatIsAllowed(t *testing.T) {
-	for _, input := range []string{"", "venmo", "sheena", "gcash"} {
-		_, err := domain.ParseChannel(input)
-
-		require.Error(t, err, "input %q", input)
-		assert.Contains(t, err.Error(), "sheena psbank", "the error should list the options")
-	}
+	assert.Equal(t, "Kevin", domain.KevinDirect.Label())
+	assert.Equal(t, "Sheena BDO", domain.SheenaBDO.Label())
+	assert.Equal(t, "Sheena PSBank", domain.SheenaPSBank.Label(), "psbank keeps its capitals")
+	assert.Equal(t, "Charged to card", domain.ChargedToCard.Label())
 }

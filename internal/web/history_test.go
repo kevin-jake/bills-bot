@@ -178,8 +178,7 @@ func TestDownloads(t *testing.T) {
 	water := a.open(2027, time.January)["Water"]
 	a.amount(water, 10000)
 	require.NoError(t, a.db.Exec(`UPDATE bills SET name = '=1+1' WHERE name = 'Water'`).Error)
-	_, err := a.tracker.RecordTransfer(tracker.Actor{ID: 1, Name: "Kevin"}, water.CycleID, domain.SheenaPSBank, 500)
-	require.NoError(t, err)
+	require.NoError(t, a.tracker.RecordTransfer(tracker.Actor{ID: 1, Name: "Kevin"}, water.CycleID, domain.SheenaPSBank, 500))
 
 	w := a.do("GET", "/history/payables.csv", nil)
 	assert.Equal(t, "text/csv; charset=utf-8", w.Header().Get("Content-Type"))

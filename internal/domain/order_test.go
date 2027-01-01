@@ -61,11 +61,3 @@ func TestReorderSlidesTheRestAlong(t *testing.T) {
 	assert.Equal(t, list, domain.Reorder(list, 9, 0), "an index off the list is left alone")
 	assert.Equal(t, []string{"a", "b", "c", "d"}, list, "the list it was given is not shuffled")
 }
-
-func TestParseAliasesReadsTheOtherNamesABillGoesBy(t *testing.T) {
-	assert.Equal(t, []string{"nflx", "the telly"}, domain.ParseAliases(" nflx , the  telly "))
-	assert.Equal(t, []string{"nflx"}, domain.ParseAliases("nflx,,NFLX, nflx"), "repeats are dropped")
-	assert.Nil(t, domain.ParseAliases("  "), "an empty list clears the aliases")
-	assert.Equal(t, "nflx,telly", domain.JoinAliases([]string{"nflx", "telly"}))
-	assert.Equal(t, "", domain.JoinAliases(nil))
-}

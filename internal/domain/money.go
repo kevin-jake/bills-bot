@@ -7,15 +7,15 @@ import (
 	"strings"
 )
 
-// Amounts are whole centavos in an int64 everywhere below the Telegram layer. Floats would
+// Amounts are whole centavos in an int64 everywhere below the web layer. Floats would
 // make ₱0.10 + ₱0.20 disagree with the bank's statement, and the sticky note is summed by
-// the household by hand, so the bot's figures have to match to the centavo.
+// the household by hand, so the app's figures have to match to the centavo.
 
 // ErrAmountInvalid is returned for anything that does not read as a peso amount.
 var ErrAmountInvalid = errors.New("that is not an amount; write it like 2499, 2,499.50 or ₱2499")
 
-// amountPattern is the grammar the free-text shortcuts will share: digits with optional
-// thousands commas and at most two decimal places. A sign is never accepted.
+// amountPattern is digits with optional thousands commas and at most two decimal places. A
+// sign is never accepted.
 var amountPattern = regexp.MustCompile(`^\d[\d,]*(\.\d{1,2})?$`)
 
 // maxAmountDigits keeps the whole-peso part well inside int64 once it is multiplied into

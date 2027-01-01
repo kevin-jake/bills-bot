@@ -27,7 +27,7 @@ func TestAStatementIsOneChangeThatOneUndoTakesBack(t *testing.T) {
 	assert.Zero(t, row.ActorID)
 	assert.Equal(t, "the statement reader", row.ActorName)
 
-	change, err = tr.Undo(kevin, p.ID, 0)
+	change, err = undo(t, tr, kevin, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, int64(500), *change.After.AmountCents)
 	assert.Equal(t, day(2026, time.September, 28), dueDate(t, tr, p.ID))
@@ -52,8 +52,7 @@ func TestAStatementGoesToTheCurrentCycleAndKeepsItFunded(t *testing.T) {
 	older := payableNamed(t, tr, "Bahay")
 	snap, _, err := tr.OpenCycle(kevin, september.Next())
 	require.NoError(t, err)
-	_, err = tr.RecordTransfer(kevin, snap.Cycle.ID, domain.SheenaBPI, 1000)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, snap.Cycle.ID, domain.SheenaBPI, 1000))
 	cents := int64(100)
 
 	change, err := tr.RecordStatement(tracker.StatementReader, older.BillID, &cents, time.Time{})

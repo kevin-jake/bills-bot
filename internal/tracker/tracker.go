@@ -1,7 +1,7 @@
-// Package tracker is the application service: every use case the bot offers runs through
+// Package tracker is the application service: every use case the app offers runs through
 // here, inside one transaction, and leaves an audit event behind. It is the only package
 // that both knows the household's rules and touches the database, which is what keeps the
-// rules out of internal/telegram and the machinery out of internal/domain.
+// rules out of internal/web and the machinery out of internal/domain.
 package tracker
 
 import (
@@ -18,8 +18,8 @@ import (
 )
 
 // Actor is whoever asked for a change. Every mutation records one, because the household
-// wants to know who set an amount or marked something paid. ID is a user's id, or a Telegram id
-// while the bot still runs; those are far too large to collide.
+// wants to know who set an amount or marked something paid. ID is a user's id.
+// Events from before the accounts carry other ids, all far too large to collide with one.
 type Actor struct {
 	ID   int64
 	Name string
@@ -36,8 +36,8 @@ var (
 type Tracker struct {
 	db *gorm.DB
 	// mu serialises use cases. SQLite takes one writer at a time, and each use case reads
-	// the state back straight after writing it in order to re-render the Board, so two
-	// overlapping updates would otherwise render from each other's half-finished work.
+	// the state back straight after writing it, so two overlapping changes would otherwise
+	// each work from the other's half-finished one.
 	mu sync.Mutex
 }
 
@@ -46,8 +46,8 @@ func New(db *gorm.DB) *Tracker {
 	return &Tracker{db: db}
 }
 
-// Errors a person can provoke. They are worded to be shown straight back to whoever typed
-// the command, and wrapped with the offending name.
+// Errors a person can provoke. They are worded to be shown straight back to whoever asked,
+// and wrapped with the offending name.
 var (
 	ErrSectionUnknown = errors.New("there is no section with that name")
 	ErrSectionExists  = errors.New("there is already a section with that name")
@@ -61,7 +61,7 @@ type SectionBills struct {
 }
 
 // BillList returns the standing list grouped by Section in display order. Sections with no
-// active Bills are left out, as they are on the Board: an empty heading is noise.
+// active Bills are left out: an empty heading is noise.
 func (t *Tracker) BillList() ([]SectionBills, error) {
 	sections, err := storage.ListSections(t.db)
 	if err != nil {
@@ -308,9 +308,6 @@ func toDomainBill(row storage.Bill) domain.Bill {
 	}
 	if row.DueDay != nil {
 		bill.DueDay = *row.DueDay
-	}
-	if row.Aliases != "" {
-		bill.Aliases = strings.Split(row.Aliases, ",")
 	}
 	return bill
 }

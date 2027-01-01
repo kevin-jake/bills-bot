@@ -15,8 +15,7 @@ import (
 func TestUserCommandNeedsOnlyTheDatabasePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bills.db")
 	t.Setenv("SQLITE_PATH", path)
-	t.Setenv("TELEGRAM_BOT_TOKEN", "a token without the settings that go with it")
-	t.Setenv("TELEGRAM_GROUP_CHAT_ID", "")
+	t.Setenv("API_TOKEN", "too short for the server to start")
 
 	var out strings.Builder
 	require.NoError(t, runCommand([]string{"user", "Kevin"}, strings.NewReader("correct horse\r\n"), &out))

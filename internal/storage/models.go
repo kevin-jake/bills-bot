@@ -19,11 +19,8 @@ func (Section) TableName() string { return "sections" }
 
 // Bill is a row of the bills table.
 type Bill struct {
-	ID   int64 `gorm:"primaryKey"`
-	Name string
-	// Aliases is a comma-separated list, kept flat because the fuzzy matcher reads all of
-	// a Bill's names at once and nothing ever queries one alias on its own.
-	Aliases   string
+	ID        int64 `gorm:"primaryKey"`
+	Name      string
 	SectionID int64
 	Channel   string
 	// CardName is a pointer because the schema's CHECK compares it against NULL: an empty
@@ -76,10 +73,6 @@ type Cycle struct {
 	Month    string
 	OpenedAt time.Time
 	ClosedAt *time.Time
-	// BoardChatID and BoardMessageID stay NULL until a Board has been posted, which is how
-	// the scheduler will tell an opened Cycle from one whose Board actually reached the group.
-	BoardChatID    *int64
-	BoardMessageID *int
 }
 
 // TableName pins the table.

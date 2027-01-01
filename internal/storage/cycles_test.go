@@ -83,20 +83,6 @@ func TestPayableLinesComeInBoardOrderWithTheBillName(t *testing.T) {
 	assert.NotZero(t, lines[0].SectionID)
 }
 
-func TestSetBoardMessage(t *testing.T) {
-	db := storagetest.Open(t)
-	cycle := createCycle(t, db, "2026-09", false)
-
-	require.NoError(t, storage.SetBoardMessage(db, cycle.ID, -100123, 55))
-
-	found, err := storage.FindCycleByMonth(db, "2026-09")
-	require.NoError(t, err)
-	require.NotNil(t, found.BoardChatID)
-	require.NotNil(t, found.BoardMessageID)
-	assert.Equal(t, int64(-100123), *found.BoardChatID)
-	assert.Equal(t, 55, *found.BoardMessageID)
-}
-
 func TestUpdatePayableStateWritesNullsBack(t *testing.T) {
 	db := storagetest.Open(t)
 	cycle := createCycle(t, db, "2026-09", false)

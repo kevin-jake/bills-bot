@@ -2,14 +2,14 @@ package domain
 
 import "slices"
 
-// Snapshot is a consistent view of one Cycle: everything the Board, the reminder and the
-// reports need, read in one transaction. The sums are derived here rather than stored, so
+// Snapshot is a consistent view of one Cycle: everything the Board, the Reminders and the
+// history need, read in one transaction. The sums are derived here rather than stored, so
 // that no figure the household sees can drift from the Payables it is made of.
 type Snapshot struct {
 	Cycle Cycle
 	// Sections are every Section in display order, whether or not the Cycle uses them.
 	Sections []Section
-	// Payables come in Board order: by Section display order, then Bill display order.
+	// Payables come in list order: by Section display order, then Bill display order.
 	Payables  []Payable
 	Transfers []Transfer
 }
@@ -37,19 +37,10 @@ func (t *Tally) Add(p Payable) {
 // want of anything to sum.
 func (t Tally) Entered() bool { return t.Count > t.Unknown }
 
-// SectionPayables is one Section heading on the Board and the Payables under it.
+// SectionPayables is one Section and the Payables under it.
 type SectionPayables struct {
 	Section  Section
 	Payables []Payable
-}
-
-// Subtotal sums every Payable in the Section.
-func (s SectionPayables) Subtotal() Tally {
-	var tally Tally
-	for _, p := range s.Payables {
-		tally.Add(p)
-	}
-	return tally
 }
 
 // SectionGroups groups the Payables under their Sections in display order. A Section with no
@@ -70,23 +61,20 @@ func (s Snapshot) SectionGroups() []SectionPayables {
 }
 
 // PaidCount is how many Payables have been paid.
-func (s Snapshot) PaidCount() int { return PaidIn(s.Payables) }
+func (s Snapshot) PaidCount() int {
+	paid := 0
+	for _, p := range s.Payables {
+		if p.Paid() {
+			paid++
+		}
+	}
+	return paid
+}
 
 // AllPaid reports whether nothing is left to pay, which is when a Cycle closes. A Cycle
 // with no Payables at all has nothing left to pay either.
 func (s Snapshot) AllPaid() bool {
 	return s.PaidCount() == len(s.Payables)
-}
-
-// UnknownCount is how many Payables still have no amount.
-func (s Snapshot) UnknownCount() int {
-	unknown := 0
-	for _, p := range s.Payables {
-		if !p.AmountKnown() {
-			unknown++
-		}
-	}
-	return unknown
 }
 
 // ToSettle sums what is left to pay: every unpaid Payable except those charged to a card. A
@@ -114,17 +102,6 @@ func (s Snapshot) Billed() Tally {
 	return tally
 }
 
-// ChargedToCards sums the Payables ToSettle leaves out, so the Board can show them apart.
-func (s Snapshot) ChargedToCards() Tally {
-	var tally Tally
-	for _, p := range s.Payables {
-		if p.Channel == ChargedToCard {
-			tally.Add(p)
-		}
-	}
-	return tally
-}
-
 // TransferLine compares what one of Sheena's accounts needs for the Cycle with what was
 // sent into it.
 type TransferLine struct {
@@ -134,8 +111,6 @@ type TransferLine struct {
 	Need Tally
 	// Sent is nil until Kevin records a Transfer.
 	Sent *Transfer
-	// AllPaid reports whether Sheena has paid everything on the channel.
-	AllPaid bool
 }
 
 // Tentative reports whether Need is not final yet, because an amount is still unknown.
@@ -167,14 +142,10 @@ func (s Snapshot) TransferLines() []TransferLine {
 			continue
 		}
 
-		line := TransferLine{Channel: channel, AllPaid: true}
+		line := TransferLine{Channel: channel}
 		for _, p := range s.Payables {
-			if p.Channel != channel {
-				continue
-			}
-			line.Need.Add(p)
-			if !p.Paid() {
-				line.AllPaid = false
+			if p.Channel == channel {
+				line.Need.Add(p)
 			}
 		}
 		if line.Need.Count == 0 {
@@ -203,38 +174,6 @@ func (s Snapshot) CashOut() Tally {
 		}
 	}
 	return tally
-}
-
-// ChannelPayables is one Payment Channel and the Payables paid through it.
-type ChannelPayables struct {
-	Channel  Channel
-	Payables []Payable
-}
-
-// Subtotal sums every Payable on the Channel.
-func (c ChannelPayables) Subtotal() Tally {
-	var tally Tally
-	for _, p := range c.Payables {
-		tally.Add(p)
-	}
-	return tally
-}
-
-// ChannelGroups groups the Payables by how they are paid, in the order the bot offers the
-// Channels. A Channel nothing is paid through is left out, as an empty Section is.
-func (s Snapshot) ChannelGroups() []ChannelPayables {
-	byChannel := make(map[Channel][]Payable)
-	for _, p := range s.Payables {
-		byChannel[p.Channel] = append(byChannel[p.Channel], p)
-	}
-
-	groups := make([]ChannelPayables, 0, len(byChannel))
-	for _, channel := range Channels() {
-		if payables := byChannel[channel]; len(payables) > 0 {
-			groups = append(groups, ChannelPayables{Channel: channel, Payables: payables})
-		}
-	}
-	return groups
 }
 
 // BoardGroup is one heading on the Board: one person's work from one account.
@@ -293,18 +232,6 @@ func (s Snapshot) BoardGroups() []BoardGroup {
 		groups = append(groups, group)
 	}
 	return groups
-}
-
-// PaidIn counts how many of a set of Payables have been paid, which is what lets a summary
-// say "1 of 3 paid" under a Section or a Channel.
-func PaidIn(payables []Payable) int {
-	paid := 0
-	for _, p := range payables {
-		if p.Paid() {
-			paid++
-		}
-	}
-	return paid
 }
 
 // SectionName names the Section a Payable is listed under, or empty when the Cycle was

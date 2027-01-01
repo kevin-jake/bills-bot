@@ -63,18 +63,6 @@ func CreateCycle(db *gorm.DB, c *Cycle) error {
 	return nil
 }
 
-// SetBoardMessage records where a Cycle's Board was posted.
-func SetBoardMessage(db *gorm.DB, cycleID, chatID int64, messageID int) error {
-	err := db.Model(&Cycle{}).Where("id = ?", cycleID).Updates(map[string]any{
-		"board_chat_id":    chatID,
-		"board_message_id": messageID,
-	}).Error
-	if err != nil {
-		return fmt.Errorf("record board message for cycle %d: %w", cycleID, err)
-	}
-	return nil
-}
-
 // CreatePayable inserts p and fills in its id.
 func CreatePayable(db *gorm.DB, p *Payable) error {
 	if p.UpdatedAt.IsZero() {
@@ -108,8 +96,8 @@ type PayableLine struct {
 	DueNextMonth bool
 }
 
-// ListPayableLines returns a Cycle's Payables in Board order: Section display order, then
-// Bill display order.
+// ListPayableLines returns a Cycle's Payables in list order: Section display order, then Bill
+// display order.
 func ListPayableLines(db *gorm.DB, cycleID int64) ([]PayableLine, error) {
 	var lines []PayableLine
 	err := db.Raw(`

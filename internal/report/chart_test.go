@@ -130,8 +130,8 @@ func TestSectionTotalsAddUpToTheMonth(t *testing.T) {
 	totals := report.SectionTotals(snap)
 
 	assert.Equal(t, []report.SectionTotal{
-		{Name: "BDO", Total: domain.Tally{Cents: 1663931, Unknown: 1, Count: 2}, Percent: 100},
-		{Name: "Utilities", Total: domain.Tally{Cents: 84050, Count: 1}, Percent: 5.1,
+		{Name: "BDO", Total: domain.Tally{Cents: 1234567, Unknown: 1, Count: 2}, Percent: 100},
+		{Name: "Utilities", Total: domain.Tally{Cents: 84050, Count: 1}, Percent: 6.8,
 			OnCards: domain.Tally{Cents: 509900, Count: 1}},
 	}, totals)
 	assert.Equal(t, snap.Billed().Cents, totals[0].Total.Cents+totals[1].Total.Cents)

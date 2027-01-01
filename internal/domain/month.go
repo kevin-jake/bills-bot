@@ -68,8 +68,3 @@ func (m Month) Days() int {
 func (m Month) Next() Month {
 	return MonthOf(m.Start().AddDate(0, 1, 0))
 }
-
-// After reports whether m comes later than other.
-func (m Month) After(other Month) bool {
-	return m.Start().After(other.Start())
-}

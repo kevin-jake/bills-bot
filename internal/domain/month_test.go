@@ -49,7 +49,5 @@ func TestMonthArithmetic(t *testing.T) {
 	december := domain.Month{Year: 2026, Month: time.December}
 
 	assert.Equal(t, domain.Month{Year: 2027, Month: time.January}, december.Next())
-	assert.True(t, december.Next().After(december))
-	assert.False(t, december.After(december))
 	assert.Equal(t, time.Date(2026, 12, 1, 0, 0, 0, 0, domain.Manila), december.Start())
 }

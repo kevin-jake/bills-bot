@@ -21,8 +21,8 @@ type HistoryLine struct {
 	DueNextMonth bool
 }
 
-// ListBillHistory returns a Bill's Payables newest month first, at most limit of them.
-func ListBillHistory(db *gorm.DB, billID int64, limit int) ([]HistoryLine, error) {
+// ListBillHistory returns a Bill's Payables newest month first.
+func ListBillHistory(db *gorm.DB, billID int64) ([]HistoryLine, error) {
 	var lines []HistoryLine
 	err := db.Raw(`
 		SELECT payables.*, cycles.month AS month, bills.name AS bill_name,
@@ -32,8 +32,7 @@ func ListBillHistory(db *gorm.DB, billID int64, limit int) ([]HistoryLine, error
 		JOIN cycles ON cycles.id = payables.cycle_id
 		JOIN bills  ON bills.id = payables.bill_id
 		WHERE payables.bill_id = ? AND `+onTheBoard+`
-		ORDER BY cycles.month DESC
-		LIMIT ?`, billID, limit).Scan(&lines).Error
+		ORDER BY cycles.month DESC`, billID).Scan(&lines).Error
 	if err != nil {
 		return nil, fmt.Errorf("list history for bill %d: %w", billID, err)
 	}

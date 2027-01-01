@@ -79,23 +79,23 @@ func TestBillListCarriesTheCardDigitsAndDueDaysFromTheStickyNote(t *testing.T) {
 	assert.False(t, water.DueNextMonth)
 }
 
-func TestBillListLabelsHowEachBillIsPaid(t *testing.T) {
+func TestBillListSaysHowEachBillIsPaid(t *testing.T) {
 	tr, _ := newTracker(t)
 
 	list, err := tr.BillList()
 	require.NoError(t, err)
 
-	labels := map[string]string{}
+	channels := map[string]domain.Channel{}
 	for _, section := range list {
 		for _, bill := range section.Bills {
-			labels[bill.Name] = bill.ChannelLabel()
+			channels[bill.Name] = bill.Channel
 		}
 	}
-	assert.Equal(t, "Kevin", labels["Unionbank Mastercard CC"])
-	assert.Equal(t, "Sheena BDO", labels["BDO Home Loan"])
-	assert.Equal(t, "Sheena BPI", labels["RCBC JCB CC"])
-	assert.Equal(t, "Sheena PSBank", labels["PSBank Car Loan"])
-	assert.Equal(t, "→ RCBC Visa Airmiles", labels["Internet PLDT"])
+	assert.Equal(t, domain.KevinDirect, channels["Unionbank Mastercard CC"])
+	assert.Equal(t, domain.SheenaBDO, channels["BDO Home Loan"])
+	assert.Equal(t, domain.SheenaBPI, channels["RCBC JCB CC"])
+	assert.Equal(t, domain.SheenaPSBank, channels["PSBank Car Loan"])
+	assert.Equal(t, domain.ChargedToCard, channels["Internet PLDT"])
 }
 
 func TestBillListLeavesOutEmptySections(t *testing.T) {
@@ -181,7 +181,6 @@ func TestAddBillChargedToACardKeepsTheCardName(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "BPI Visa CC", added.CardName)
-	assert.Equal(t, "→ BPI Visa CC", added.ChannelLabel())
 }
 
 func TestAddBillTakesEverythingAtOnce(t *testing.T) {

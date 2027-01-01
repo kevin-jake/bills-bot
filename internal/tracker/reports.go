@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// ErrBillUnknown means a report named a Bill that is not on the list, archived ones and all.
+// ErrBillUnknown means a Bill was asked for that is not on the list, archived ones and all.
 var ErrBillUnknown = errors.New("there is no bill with that name")
 
 // Reports read; they never change anything and so leave no event behind. They still take
@@ -30,8 +30,8 @@ func (t *Tracker) AllBills() ([]domain.Bill, error) {
 	return bills, nil
 }
 
-// History reads what a Bill has come to over its last months, newest first.
-func (t *Tracker) History(billID int64, months int) (domain.History, error) {
+// History reads what a Bill has come to in every month, newest first.
+func (t *Tracker) History(billID int64) (domain.History, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -44,13 +44,12 @@ func (t *Tracker) History(billID int64, months int) (domain.History, error) {
 		if bill == nil {
 			return fmt.Errorf("%w: %d", ErrBillUnknown, billID)
 		}
-		history.Bill = toDomainBill(*bill).DisplayName()
 
 		names, err := storage.ActorNames(tx)
 		if err != nil {
 			return err
 		}
-		lines, err := storage.ListBillHistory(tx, billID, months)
+		lines, err := storage.ListBillHistory(tx, billID)
 		if err != nil {
 			return err
 		}

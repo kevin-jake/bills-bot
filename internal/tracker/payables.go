@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	// ErrPayableUnknown means a button or reply named a Payable that no longer exists.
+	// ErrPayableUnknown means a page or link named a Payable that no longer exists.
 	ErrPayableUnknown = errors.New("that bill is no longer on the board")
 	// ErrCycleClosed means the Payable's month has been settled and put away.
 	ErrCycleClosed = errors.New("that month is closed")
@@ -57,20 +57,13 @@ func writeState(tx *gorm.DB, p domain.Payable) error {
 	})
 }
 
-// Change is what a Payable use case did: the Payable before and after, and its Cycle as it
-// now stands, ready for the Board to be re-rendered.
+// Change is what a Payable use case did: the Payable and its Cycle as they now stand.
 type Change struct {
-	Before domain.Payable
-	After  domain.Payable
-	Snap   domain.Snapshot
-	// Closed reports that the change paid the last thing in the Cycle, which closed it.
-	// Reopened reports that it left something unpaid in a Cycle that had been closed.
-	Closed   bool
-	Reopened bool
+	After domain.Payable
+	Snap  domain.Snapshot
 }
 
-// Payable reads one Payable and the Cycle it belongs to, for a button that is about to act
-// on it.
+// Payable reads one Payable and the Cycle it belongs to.
 func (t *Tracker) Payable(payableID int64) (domain.Payable, domain.Snapshot, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -157,7 +150,7 @@ func (t *Tracker) RecordStatement(actor Actor, billID int64, cents *int64, dueDa
 // a month is exactly how a month is reopened.
 //
 // seen is the LastChange the actor was shown, and anything newer refuses the Undo: otherwise
-// it would take back what the other person did meanwhile. 0 takes back whatever is latest.
+// it would take back what the other person did meanwhile.
 func (t *Tracker) Undo(actor Actor, payableID, seen int64) (Change, error) {
 	return t.changePayable(actor, payableID, "payable.undo", true,
 		func(tx *gorm.DB, before domain.Payable) (domain.Payable, error) {
@@ -168,7 +161,7 @@ func (t *Tracker) Undo(actor Actor, payableID, seen int64) (Change, error) {
 			if last == nil || last.BeforeJSON == nil {
 				return domain.Payable{}, fmt.Errorf("%w: %s", ErrNothingToUndo, before.BillName)
 			}
-			if seen != 0 && last.ID != seen {
+			if last.ID != seen {
 				return domain.Payable{}, fmt.Errorf("%w: %s", ErrChangedSince, before.BillName)
 			}
 			// An event that says nothing about the Due date leaves it as it is.
@@ -227,8 +220,8 @@ func (t *Tracker) EarlierAmount(payableID int64) (*EarlierAmount, error) {
 		if err != nil {
 			return err
 		}
-		// Newest month first; a limit of -1 is none.
-		lines, err := storage.ListBillHistory(tx, p.BillID, -1)
+		// Newest month first.
+		lines, err := storage.ListBillHistory(tx, p.BillID)
 		if err != nil {
 			return err
 		}
@@ -293,8 +286,8 @@ func (t *Tracker) changePayable(actor Actor, payableID int64, action string, all
 			}
 		}
 
-		change = Change{Before: before, After: after}
-		change.Snap, change.Closed, change.Reopened, err = settleCycle(tx, actor, after.CycleID)
+		change.After = after
+		change.Snap, err = settleCycle(tx, actor, after.CycleID)
 		return err
 	})
 	return change, err
@@ -302,40 +295,35 @@ func (t *Tracker) changePayable(actor Actor, payableID int64, action string, all
 
 // settleCycle closes a Cycle once everything in it is paid, and reopens a closed one that
 // has something unpaid again. It returns the Cycle as it then stands.
-func settleCycle(tx *gorm.DB, actor Actor, cycleID int64) (snap domain.Snapshot, closed, reopened bool, err error) {
-	snap, err = readSnapshotByID(tx, cycleID)
+func settleCycle(tx *gorm.DB, actor Actor, cycleID int64) (domain.Snapshot, error) {
+	snap, err := readSnapshotByID(tx, cycleID)
 	if err != nil {
-		return snap, false, false, err
+		return snap, err
 	}
 	wasClosedAt := snap.Cycle.ClosedAt
 
 	var closedAt *time.Time
+	action := "cycle.reopen"
 	switch allPaid := snap.AllPaid(); {
-	case allPaid && !snap.Cycle.Closed():
+	case allPaid == snap.Cycle.Closed():
+		return snap, nil
+	case allPaid:
 		now := time.Now().UTC()
-		closedAt, closed = &now, true
-	case !allPaid && snap.Cycle.Closed():
-		reopened = true
-	default:
-		return snap, false, false, nil
+		closedAt, action = &now, "cycle.close"
 	}
 
 	if err := storage.SetCycleClosed(tx, cycleID, closedAt); err != nil {
-		return snap, false, false, err
-	}
-	action := "cycle.close"
-	if reopened {
-		action = "cycle.reopen"
+		return snap, err
 	}
 	if err := appendEvent(tx, actor, action, event{
 		cycleID: &cycleID,
 		before:  map[string]any{"month": snap.Cycle.Month.String(), "closed_at": wasClosedAt},
 		after:   map[string]any{"month": snap.Cycle.Month.String(), "closed_at": closedAt},
 	}); err != nil {
-		return snap, false, false, err
+		return snap, err
 	}
 	snap.Cycle.ClosedAt = closedAt
-	return snap, closed, reopened, nil
+	return snap, nil
 }
 
 // transferSent reports whether a Transfer has gone into p's channel in p's Cycle.

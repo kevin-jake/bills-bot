@@ -130,15 +130,15 @@ func (s *server) addSection(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) moveSection(w http.ResponseWriter, r *http.Request) {
 	to, err := domain.ParsePlacement(r.PostFormValue("to"))
-	var change tracker.SectionChange
+	var section domain.Section
 	if err == nil {
-		change, err = s.tracker.ReorderSection(actorOf(r), r.PostFormValue("name"), to)
+		section, err = s.tracker.ReorderSection(actorOf(r), r.PostFormValue("name"), to)
 	}
 	if err != nil {
 		s.showBills(w, r, err)
 		return
 	}
-	backToSection(w, r, change.Section)
+	backToSection(w, r, section)
 }
 
 func backToSection(w http.ResponseWriter, r *http.Request, section domain.Section) {
@@ -389,8 +389,7 @@ func (s *server) editBill(r *http.Request, bill domain.Bill) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.tracker.EditBill(actorOf(r), bill.ID, spec)
-	return err
+	return s.tracker.EditBill(actorOf(r), bill.ID, spec)
 }
 
 func (s *server) moveBill(r *http.Request, bill domain.Bill) error {
@@ -398,16 +397,13 @@ func (s *server) moveBill(r *http.Request, bill domain.Bill) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.tracker.ReorderBill(actorOf(r), bill.ID, to)
-	return err
+	return s.tracker.ReorderBill(actorOf(r), bill.ID, to)
 }
 
 func (s *server) archiveBill(r *http.Request, bill domain.Bill) error {
-	_, err := s.tracker.ArchiveBill(actorOf(r), bill.ID)
-	return err
+	return s.tracker.ArchiveBill(actorOf(r), bill.ID)
 }
 
 func (s *server) restoreBill(r *http.Request, bill domain.Bill) error {
-	_, err := s.tracker.RestoreBill(actorOf(r), bill.ID)
-	return err
+	return s.tracker.RestoreBill(actorOf(r), bill.ID)
 }

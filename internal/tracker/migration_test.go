@@ -123,10 +123,10 @@ func TestCleanupMigration(t *testing.T) {
 	assert.Equal(t, `{"amount_cents":2000,"status":"funded","paid_by":null,"paid_at":null}`, *event.BeforeJSON)
 	assert.Equal(t, `{"amount_cents":2000,"status":"paid","paid_by":null,"paid_at":null}`, *event.AfterJSON)
 
-	change, err := tr.Undo(kevin, 20, 0)
+	change, err := undo(t, tr, kevin, 20)
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusFunded, change.After.Status)
-	assert.True(t, change.Reopened)
+	assert.False(t, change.Snap.Cycle.Closed(), "and its month is open again")
 }
 
 func TestCleanupMigrationGoesDownAndUpOnAFreshDatabase(t *testing.T) {
@@ -157,7 +157,7 @@ func TestPayableCarriesItsCorrectedDueDate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, corrected, p.DueDate(september))
 	assert.True(t, p.DueNextMonth)
-	history, err := tr.History(p.BillID, 12)
+	history, err := tr.History(p.BillID)
 	require.NoError(t, err)
 	assert.Equal(t, corrected, history.Entries[0].Payable.DueDate(september))
 

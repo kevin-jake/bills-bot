@@ -47,9 +47,3 @@ func TestValidateSectionNeedsAName(t *testing.T) {
 	require.NoError(t, domain.ValidateSection("Utilities"))
 	require.ErrorIs(t, domain.ValidateSection("   "), domain.ErrNameRequired)
 }
-
-func TestBillChannelLabelNamesTheCard(t *testing.T) {
-	bill := domain.Bill{Name: "Internet PLDT", Channel: domain.ChargedToCard, CardName: "RCBC Visa Airmiles"}
-
-	assert.Equal(t, "→ RCBC Visa Airmiles", bill.ChannelLabel())
-}

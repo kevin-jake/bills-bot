@@ -3,13 +3,13 @@ package domain
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// Section is a free-form heading the Board groups Bills under, in a fixed display order.
+// Section is a free-form label on Bills that the history is subtotalled by, in a fixed display
+// order.
 type Section struct {
 	ID           int64
 	Name         string
@@ -21,7 +21,6 @@ type Section struct {
 type Bill struct {
 	ID        int64
 	Name      string
-	Aliases   []string
 	SectionID int64
 	Channel   Channel
 	CardName  string
@@ -41,13 +40,8 @@ type Bill struct {
 	Archived     bool
 }
 
-// ChannelLabel writes how this Bill is paid, naming the card when it is charged to one.
-func (b Bill) ChannelLabel() string {
-	return ChannelLabel(b.Channel, b.CardName)
-}
-
 // DisplayName writes the Bill as the household reads it: the name, then a card's last four
-// digits. Only what is shown carries the digits; matching a typed name never sees them.
+// digits.
 func (b Bill) DisplayName() string { return DisplayName(b.Name, b.CardLast4) }
 
 // DueLabel writes when the Bill falls due, or empty when it has no fixed day.
@@ -61,7 +55,7 @@ func DisplayName(name, last4 string) string {
 	return name + " ••" + last4
 }
 
-// DueLabel writes a day of the month as the Board says it, "due 28", or "due 5 next month"
+// DueLabel writes a day of the month as the list of Bills says it, "due 28", or "due 5 next month"
 // when it falls in the month after the Cycle. Day 0 has no label, because a Bill without a
 // fixed day is not late on any particular morning.
 func DueLabel(day int, nextMonth bool) string {
@@ -95,7 +89,7 @@ var (
 	ErrChannelInvalid   = errors.New("that is not a payment channel")
 	ErrCardNameRequired = errors.New("a bill charged to a card needs the card's name")
 	ErrCardNameUnwanted = errors.New("only a bill charged to a card carries a card name")
-	ErrLast4Invalid     = errors.New("a card's last four digits are four numbers, like 7577")
+	ErrLast4Invalid     = errors.New("a card's last four digits are four numbers, like 1234")
 	ErrDueDayInvalid    = errors.New("a due day is a day of the month, 1 to 31")
 )
 
@@ -137,27 +131,6 @@ func ValidateBill(name string, channel Channel, cardName string) error {
 	}
 	return nil
 }
-
-// ParseAliases reads the other names a Bill answers to from a comma-separated list, the
-// way a person types them. Blanks and repeats are dropped, and an empty list clears the
-// aliases, which is how an alias is taken back.
-func ParseAliases(s string) []string {
-	var aliases []string
-	for _, part := range strings.Split(s, ",") {
-		alias := strings.Join(strings.Fields(part), " ")
-		if alias == "" || slices.ContainsFunc(aliases, func(seen string) bool {
-			return strings.EqualFold(seen, alias)
-		}) {
-			continue
-		}
-		aliases = append(aliases, alias)
-	}
-	return aliases
-}
-
-// JoinAliases writes aliases the way the bills table holds them: one flat list, because
-// the matcher reads all of a Bill's names at once and nothing queries one alias on its own.
-func JoinAliases(aliases []string) string { return strings.Join(aliases, ",") }
 
 // ValidateSection checks a proposed Section name.
 func ValidateSection(name string) error {

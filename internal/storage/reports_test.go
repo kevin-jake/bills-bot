@@ -20,7 +20,7 @@ func payableIn(t *testing.T, db *gorm.DB, cycleID, billID int64, amount *int64) 
 	return p
 }
 
-func TestListBillHistoryComesNewestMonthFirstAndStopsAtTheLimit(t *testing.T) {
+func TestListBillHistoryComesNewestMonthFirst(t *testing.T) {
 	db := storagetest.Open(t)
 	bills, err := storage.ListActiveBills(db)
 	require.NoError(t, err)
@@ -37,7 +37,7 @@ func TestListBillHistoryComesNewestMonthFirstAndStopsAtTheLimit(t *testing.T) {
 	require.NoError(t, err)
 	payableIn(t, db, october.ID, other.ID, nil)
 
-	lines, err := storage.ListBillHistory(db, bill.ID, 12)
+	lines, err := storage.ListBillHistory(db, bill.ID)
 
 	require.NoError(t, err)
 	require.Len(t, lines, 3, "only this bill's months")
@@ -46,16 +46,12 @@ func TestListBillHistoryComesNewestMonthFirstAndStopsAtTheLimit(t *testing.T) {
 	assert.Equal(t, bill.Name, lines[0].BillName, "the name is read live from the bill")
 	require.NotNil(t, lines[0].CardLast4)
 	assert.Equal(t, "2943", *lines[0].CardLast4)
-
-	capped, err := storage.ListBillHistory(db, bill.ID, 2)
-	require.NoError(t, err)
-	assert.Len(t, capped, 2, "the limit cuts the oldest months off")
 }
 
 func TestListBillHistoryOfABillNoMonthHas(t *testing.T) {
 	db := storagetest.Open(t)
 
-	lines, err := storage.ListBillHistory(db, 12345, 12)
+	lines, err := storage.ListBillHistory(db, 12345)
 
 	require.NoError(t, err)
 	assert.Empty(t, lines)

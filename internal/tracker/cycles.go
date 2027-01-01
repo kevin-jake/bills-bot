@@ -19,7 +19,7 @@ var (
 
 // OpenCycle opens month with a due Payable of unknown amount for every Bill on the standing
 // list. It is idempotent: opening a month that already exists changes nothing and returns
-// that month with opened false, so the scheduler and /newmonth can both call it freely.
+// that month with opened false, so the scheduler and the Board can both call it freely.
 func (t *Tracker) OpenCycle(actor Actor, month domain.Month) (snap domain.Snapshot, opened bool, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -63,13 +63,6 @@ func (t *Tracker) OpenCycle(actor Actor, month domain.Month) (snap domain.Snapsh
 		return domain.Snapshot{}, false, err
 	}
 	return snap, opened, nil
-}
-
-// Snapshot reads one Cycle as it stands now.
-func (t *Tracker) Snapshot(cycleID int64) (domain.Snapshot, error) {
-	return t.readCycle(func(tx *gorm.DB) (*storage.Cycle, error) {
-		return storage.FindCycle(tx, cycleID)
-	}, ErrCycleUnknown)
 }
 
 // MonthSnapshot reads the Cycle for month.
@@ -123,15 +116,6 @@ func (t *Tracker) Months() ([]domain.Month, error) {
 	return months, nil
 }
 
-// RecordBoard remembers where a Cycle's Board was posted. It is bookkeeping about a
-// Telegram message rather than a change to the household's bills, so it leaves no event.
-func (t *Tracker) RecordBoard(cycleID, chatID int64, messageID int) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	return storage.SetBoardMessage(t.db, cycleID, chatID, messageID)
-}
-
 // readCycle finds a Cycle and reads it, all in one transaction so the Board never mixes
 // two moments. missing is returned when find comes back empty.
 func (t *Tracker) readCycle(find func(*gorm.DB) (*storage.Cycle, error), missing error) (domain.Snapshot, error) {
@@ -164,13 +148,6 @@ func readSnapshot(tx *gorm.DB, cycle storage.Cycle) (domain.Snapshot, error) {
 		OpenedAt: cycle.OpenedAt,
 		ClosedAt: cycle.ClosedAt,
 	}}
-	if cycle.BoardChatID != nil {
-		snap.Cycle.BoardChatID = *cycle.BoardChatID
-	}
-	if cycle.BoardMessageID != nil {
-		snap.Cycle.BoardMessageID = *cycle.BoardMessageID
-	}
-
 	sections, err := storage.ListSections(tx)
 	if err != nil {
 		return domain.Snapshot{}, err

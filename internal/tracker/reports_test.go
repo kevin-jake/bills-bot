@@ -38,10 +38,9 @@ func TestHistoryReadsABillAcrossTheMonthsNewestFirst(t *testing.T) {
 	_, err = tr.SetAmount(kevin, payableOf(t, tr, september, "RCBC JCB CC").ID, 10343123)
 	require.NoError(t, err)
 
-	history, err := tr.History(paid.BillID, 12)
+	history, err := tr.History(paid.BillID)
 
 	require.NoError(t, err)
-	assert.Equal(t, "RCBC JCB CC ••1006", history.Bill, "named as the bill reads now")
 	require.Len(t, history.Entries, 2)
 	assert.Equal(t, september, history.Entries[0].Month)
 	assert.Equal(t, int64(10343123), *history.Entries[0].Payable.AmountCents)
@@ -60,7 +59,7 @@ func TestHistoryOfAMonthTickedOffByNobody(t *testing.T) {
 	_, err := tr.SetAmount(kevin, p.ID, 0)
 	require.NoError(t, err)
 
-	history, err := tr.History(p.BillID, 12)
+	history, err := tr.History(p.BillID)
 
 	require.NoError(t, err)
 	require.Len(t, history.Entries, 1)
@@ -70,7 +69,7 @@ func TestHistoryOfAMonthTickedOffByNobody(t *testing.T) {
 func TestHistoryOfABillThatDoesNotExist(t *testing.T) {
 	tr, _ := newTracker(t)
 
-	_, err := tr.History(12345, 12)
+	_, err := tr.History(12345)
 
 	require.ErrorIs(t, err, tracker.ErrBillUnknown)
 }

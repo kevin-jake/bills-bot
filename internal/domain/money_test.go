@@ -16,7 +16,7 @@ func TestParseAmount(t *testing.T) {
 	}{
 		{"whole pesos", "2499", 249900},
 		{"with centavos", "2930.83", 293083},
-		{"one decimal is tens of centavos", "16639.3", 1663930},
+		{"one decimal is tens of centavos", "12345.6", 1234560},
 		{"thousands commas", "103,431.23", 10343123},
 		{"peso sign", "₱2,499", 249900},
 		{"php prefix", "PHP 2499.00", 249900},

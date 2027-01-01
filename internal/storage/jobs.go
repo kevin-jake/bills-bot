@@ -9,8 +9,8 @@ import (
 )
 
 // JobRun marks one scheduled job as done. The key carries the month it was done for
-// ("open:2026-10"), so a job that should happen once a month leaves one row a month and a
-// bot that was restarted, or was down over the hour it should have run, can tell what it
+// ("open:2026-10"), so a job that should happen once a month leaves one row a month and an
+// app that was restarted, or was down over the hour it should have run, can tell what it
 // still owes without keeping any state of its own.
 type JobRun struct {
 	JobKey string    `gorm:"primaryKey;column:job_key"`
@@ -30,7 +30,7 @@ func JobDone(db *gorm.DB, key string) (bool, error) {
 }
 
 // ClaimJob records a job as done and reports whether this call is the one that recorded it.
-// The primary key does the deciding, so two bots against one database cannot both act.
+// The primary key does the deciding, so two servers against one database cannot both act.
 func ClaimJob(db *gorm.DB, key string, at time.Time) (bool, error) {
 	result := db.Clauses(clause.OnConflict{DoNothing: true}).
 		Create(&JobRun{JobKey: key, RanAt: at})

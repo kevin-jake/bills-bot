@@ -2,8 +2,8 @@
 #
 #   docker compose -f docker-compose.local.yml up --build
 #
-# Reads secrets from .env, the same file `go run` uses. Two values are overridden below
-# because they must differ inside a container.
+# Reads .env, the same file `go run` uses. The values below are overridden because they must
+# differ here.
 
 services:
   bot:
@@ -14,8 +14,14 @@ services:
       # .env points at ./data/bills.db for `go run`. Inside the container that path is
       # outside the volume, so the database would be lost when the container is removed.
       SQLITE_PATH: /data/bills.db
-      # Keep the scheduler off locally so it never opens cycles or posts reminders.
+      # The port published below has to be the one listened on.
+      LISTEN_ADDR: ":8080"
+      # There is no TLS here, and signing in over plain http needs this.
+      COOKIE_SECURE: "false"
+      # Keep the scheduler off locally so it never opens months by itself.
       SCHEDULER_ENABLED: "false"
+    ports:
+      - "8080:8080"
     volumes:
       # Separate from ./data so a root-owned container file never blocks `go run`.
       - ./data-docker:/data

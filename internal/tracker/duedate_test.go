@@ -73,16 +73,14 @@ func TestACorrectedDueDateSurvivesEveryOtherChange(t *testing.T) {
 	_, err = tr.SetAmount(kevin, p.ID, 1000)
 	require.NoError(t, err)
 	assert.Equal(t, corrected, dueDate(t, tr, p.ID), "setting the amount")
-	sent, err := tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 1000)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 1000))
 	assert.Equal(t, corrected, dueDate(t, tr, p.ID), "recording a Transfer")
-	_, err = tr.UndoTransfer(kevin, sent.After.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.UndoTransfer(kevin, current(t, tr).Transfers[0].ID))
 	assert.Equal(t, corrected, dueDate(t, tr, p.ID), "undoing a Transfer")
 	_, err = tr.MarkPaid(sheena, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, corrected, dueDate(t, tr, p.ID), "marking it Paid")
-	_, err = tr.Undo(sheena, p.ID, 0)
+	_, err = undo(t, tr, sheena, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, corrected, dueDate(t, tr, p.ID), "undoing that")
 }
@@ -94,16 +92,16 @@ func TestUndoRestoresTheDueDate(t *testing.T) {
 	_, err := tr.SetDueDate(kevin, p.ID, first)
 	require.NoError(t, err)
 
-	_, err = tr.Undo(kevin, p.ID, 0)
+	_, err = undo(t, tr, kevin, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, day(2026, time.September, 28), dueDate(t, tr, p.ID))
-	_, err = tr.Undo(kevin, p.ID, 0)
+	_, err = undo(t, tr, kevin, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, first, dueDate(t, tr, p.ID), "a second undo takes back the first")
 
 	_, err = tr.SetDueDate(kevin, p.ID, second)
 	require.NoError(t, err)
-	_, err = tr.Undo(kevin, p.ID, 0)
+	_, err = undo(t, tr, kevin, p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, first, dueDate(t, tr, p.ID))
 }
@@ -120,7 +118,7 @@ func TestUndoOfAnEventFromBeforeDueDatesCouldBeCorrected(t *testing.T) {
 	require.NotContains(t, lastEvent(t, db).BeforeJSON, "due_date")
 	require.NoError(t, db.Exec("UPDATE payables SET due_date = '2026-10-01' WHERE id = ?", p.ID).Error)
 
-	change, err := tr.Undo(kevin, p.ID, 0)
+	change, err := undo(t, tr, kevin, p.ID)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusDue, change.After.Status)
@@ -138,8 +136,7 @@ func TestLastChangeNamesWhatUndoWouldTakeBack(t *testing.T) {
 
 	_, err = tr.SetAmount(sheena, p.ID, 1000)
 	require.NoError(t, err)
-	_, err = tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 1000)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 1000))
 	last, err = tr.LastChange(p.ID)
 	require.NoError(t, err)
 	require.NotNil(t, last)

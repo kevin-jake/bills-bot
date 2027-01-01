@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Errors the rules return. They are worded to be shown straight back to whoever tapped.
+// Errors the rules return. They are worded to be shown straight back to whoever asked.
 var (
 	// ErrAmountNegative is returned for an amount below zero. ParseAmount never produces
 	// one; this guards the rule against a caller that did not go through it.

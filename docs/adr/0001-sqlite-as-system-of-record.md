@@ -1,8 +1,8 @@
 # SQLite is the system of record
 
-Every Bill, Cycle, Payable, Transfer and audit event lives only in the bot's SQLite database,
+Every Bill, Cycle, Payable, Transfer and audit event lives only in the app's SQLite database,
 managed by goose migrations and reached through GORM, the same stack as credit-card-tracker-bot.
-The Board is edited in place on every tap, which needs a consistent transactional view of a
+The Board changes with every action, which needs a consistent transactional view of a
 Cycle, and CSV export already covers getting the data back out.
 
 ## Considered Options
@@ -17,6 +17,6 @@ Cycle, and CSV export already covers getting the data back out.
 ## Consequences
 
 - Backups are the operator's job, via a host cron running `.backup`.
-- Corrections happen through the bot's undo, or `sqlite3` on the host, never in a spreadsheet.
+- Corrections happen through the app's Undo, or `sqlite3` on the host, never in a spreadsheet.
 - Foreign keys are enforced explicitly through a connection pragma, because SQLite leaves them
   off by default.

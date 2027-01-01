@@ -33,11 +33,10 @@ func TestSetAmountRecordsTheAmountAndReturnsTheFreshCycle(t *testing.T) {
 	change, err := tr.SetAmount(kevin, p.ID, 10343123)
 
 	require.NoError(t, err)
-	assert.False(t, change.Before.AmountKnown())
 	require.True(t, change.After.AmountKnown())
 	assert.Equal(t, int64(10343123), *change.After.AmountCents)
 	assert.Equal(t, domain.StatusDue, change.After.Status)
-	assert.Equal(t, 12, change.Snap.UnknownCount(), "the snapshot already shows the new amount")
+	assert.Equal(t, int64(10343123), change.Snap.Billed().Cents, "the snapshot already shows the new amount")
 
 	again, _, err := tr.Payable(p.ID)
 	require.NoError(t, err)
@@ -152,6 +151,18 @@ func lastEvent(t *testing.T, db *gorm.DB) eventRow {
 	return row
 }
 
+// undo takes back the last thing done to a Payable.
+func undo(t *testing.T, tr *tracker.Tracker, actor tracker.Actor, payableID int64) (tracker.Change, error) {
+	t.Helper()
+
+	last, err := tr.LastChange(payableID)
+	require.NoError(t, err)
+	if last == nil {
+		return tr.Undo(actor, payableID, 0)
+	}
+	return tr.Undo(actor, payableID, last.ID)
+}
+
 var sheena = tracker.Actor{ID: 222, Name: "Sheena"}
 
 func TestMarkPaidRecordsWhoPaid(t *testing.T) {
@@ -167,7 +178,7 @@ func TestMarkPaidRecordsWhoPaid(t *testing.T) {
 	require.NotNil(t, change.After.PaidBy)
 	assert.Equal(t, int64(222), *change.After.PaidBy)
 	assert.Equal(t, 1, change.Snap.PaidCount())
-	assert.False(t, change.Closed, "fifteen bills are still unpaid")
+	assert.False(t, change.Snap.Cycle.Closed(), "fifteen bills are still unpaid")
 	assert.Equal(t, "payable.mark_paid", lastEvent(t, db).Action)
 }
 
@@ -201,7 +212,7 @@ func TestUndoRestoresTheStateBeforeTheLastChange(t *testing.T) {
 	_, err = tr.MarkPaid(kevin, p.ID)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(sheena, p.ID, 0)
+	change, err := undo(t, tr, sheena, p.ID)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusDue, change.After.Status)
@@ -212,7 +223,7 @@ func TestUndoRestoresTheStateBeforeTheLastChange(t *testing.T) {
 	assert.Equal(t, "payable.undo", row.Action)
 	assert.Equal(t, "Sheena", row.ActorName)
 
-	again, err := tr.Undo(sheena, p.ID, 0)
+	again, err := undo(t, tr, sheena, p.ID)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusPaid, again.After.Status, "a second undo takes back the first")
@@ -224,7 +235,7 @@ func TestUndoCanGoBackToAnUnknownAmount(t *testing.T) {
 	_, err := tr.SetAmount(kevin, p.ID, 0)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(kevin, p.ID, 0)
+	change, err := undo(t, tr, kevin, p.ID)
 
 	require.NoError(t, err)
 	assert.False(t, change.After.AmountKnown())
@@ -235,7 +246,7 @@ func TestUndoWithNothingDoneIsRefused(t *testing.T) {
 	tr, _ := newTracker(t)
 	p := payableNamed(t, tr, "Water")
 
-	_, err := tr.Undo(kevin, p.ID, 0)
+	_, err := undo(t, tr, kevin, p.ID)
 
 	assert.ErrorIs(t, err, tracker.ErrNothingToUndo)
 }
@@ -243,13 +254,12 @@ func TestUndoWithNothingDoneIsRefused(t *testing.T) {
 func TestUndoFitsTheStatusToTheTransfersAsTheyNowStand(t *testing.T) {
 	tr, _ := newTracker(t)
 	p := payableNamed(t, tr, "BDO Home Loan")
-	_, err := tr.SetAmount(kevin, p.ID, 1663931)
+	_, err := tr.SetAmount(kevin, p.ID, 1234567)
 	require.NoError(t, err)
-	_, err = tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 2000000)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 2000000))
 
 	// The amount was set while the channel was unfunded, but the Transfer still stands.
-	change, err := tr.Undo(sheena, p.ID, 0)
+	change, err := undo(t, tr, sheena, p.ID)
 
 	require.NoError(t, err)
 	assert.False(t, change.After.AmountKnown())
@@ -259,18 +269,17 @@ func TestUndoFitsTheStatusToTheTransfersAsTheyNowStand(t *testing.T) {
 func TestUndoingAPaymentOnAFundedChannelLeavesItFunded(t *testing.T) {
 	tr, _ := newTracker(t)
 	p := payableNamed(t, tr, "BDO Home Loan")
-	_, err := tr.SetAmount(kevin, p.ID, 1663931)
+	_, err := tr.SetAmount(kevin, p.ID, 1234567)
 	require.NoError(t, err)
-	_, err = tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 2000000)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, p.CycleID, domain.SheenaBDO, 2000000))
 	_, err = tr.MarkPaid(sheena, p.ID)
 	require.NoError(t, err)
 
-	change, err := tr.Undo(sheena, p.ID, 0)
+	change, err := undo(t, tr, sheena, p.ID)
 
 	require.NoError(t, err)
 	assert.Equal(t, domain.StatusFunded, change.After.Status)
-	assert.Equal(t, int64(1663931), *change.After.AmountCents)
+	assert.Equal(t, int64(1234567), *change.After.AmountCents)
 }
 
 // payEverything sets every Payable in the Cycle to zero, which pays each at once.
@@ -292,10 +301,9 @@ func TestPayingTheLastBillClosesTheCycle(t *testing.T) {
 
 	last := payEverything(t, tr, snap)
 
-	assert.True(t, last.Closed)
 	assert.True(t, last.Snap.Cycle.Closed())
 	assert.Equal(t, "cycle.close", lastEvent(t, db).Action)
-	current, err := tr.Snapshot(snap.Cycle.ID)
+	current, err := tr.MonthSnapshot(september)
 	require.NoError(t, err)
 	assert.True(t, current.Cycle.Closed(), "closing is written down")
 
@@ -311,10 +319,9 @@ func TestUndoReopensAClosedCycle(t *testing.T) {
 	require.NoError(t, err)
 	last := payEverything(t, tr, snap)
 
-	change, err := tr.Undo(kevin, last.After.ID, 0)
+	change, err := undo(t, tr, kevin, last.After.ID)
 
 	require.NoError(t, err)
-	assert.True(t, change.Reopened)
 	assert.False(t, change.Snap.Cycle.Closed())
 	assert.Equal(t, "cycle.reopen", lastEvent(t, db).Action)
 

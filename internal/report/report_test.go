@@ -30,10 +30,10 @@ func september() domain.Snapshot {
 			{ID: 3, Name: "Utilities", DisplayOrder: 3},
 		},
 		Payables: []domain.Payable{
-			{ID: 11, SectionID: 1, BillName: "BDO JCB CC", CardLast4: "5994", DueDay: 5,
+			{ID: 11, SectionID: 1, BillName: "BDO JCB CC", CardLast4: "1234", DueDay: 5,
 				Channel: domain.SheenaBDO, Status: domain.StatusDue},
 			{ID: 12, SectionID: 1, BillName: "BDO Home Loan", DueDay: 25,
-				Channel: domain.SheenaBDO, AmountCents: cents(1663931), Status: domain.StatusFunded},
+				Channel: domain.SheenaBDO, AmountCents: cents(1234567), Status: domain.StatusFunded},
 			{ID: 13, SectionID: 3, BillName: "Internet PLDT", Channel: domain.ChargedToCard,
 				CardName: "RCBC Visa Airmiles", AmountCents: cents(509900), Status: domain.StatusDue},
 			{ID: 14, SectionID: 3, BillName: "Water & Sewer", Channel: domain.KevinDirect,
@@ -45,5 +45,5 @@ func september() domain.Snapshot {
 	}
 }
 
-// names are the two people in the group, as the audit trail knows them.
+// names are the two people, as the audit trail knows them.
 var names = domain.Names{111: "Kevin", 222: "Sheena"}

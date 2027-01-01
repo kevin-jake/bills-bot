@@ -50,18 +50,55 @@ func openSeptember(t *testing.T, tr *tracker.Tracker) domain.Snapshot {
 	return snap
 }
 
+// current reads the Cycle as it stands now.
+func current(t *testing.T, tr *tracker.Tracker) domain.Snapshot {
+	t.Helper()
+
+	snap, err := tr.CurrentSnapshot()
+	require.NoError(t, err)
+	return snap
+}
+
+// edit saves a Bill with change made to it and the rest as it stands.
+func edit(t *testing.T, tr *tracker.Tracker, billID int64, change func(*tracker.BillSpec)) error {
+	t.Helper()
+
+	bills, err := tr.AllBills()
+	require.NoError(t, err)
+	sections, err := tr.Sections()
+	require.NoError(t, err)
+	var spec tracker.BillSpec
+	for _, bill := range bills {
+		for _, section := range sections {
+			if bill.ID == billID && bill.SectionID == section.ID {
+				spec = specOf(bill, section.Name)
+			}
+		}
+	}
+	change(&spec)
+	return tr.EditBill(kevin, billID, spec)
+}
+
+func renamed(name string) func(*tracker.BillSpec) {
+	return func(s *tracker.BillSpec) { s.Name = name }
+}
+
+func movedTo(section string) func(*tracker.BillSpec) {
+	return func(s *tracker.BillSpec) { s.Section = section }
+}
+
+func paidThrough(channel domain.Channel, cardName string) func(*tracker.BillSpec) {
+	return func(s *tracker.BillSpec) { s.Channel, s.CardName = channel, cardName }
+}
+
 func TestRenameBillRenamesItInEveryMonth(t *testing.T) {
 	tr, _ := newTracker(t)
 	openSeptember(t, tr)
 	pldt := billNamed(t, tr, "Internet PLDT")
 
-	change, err := tr.RenameBill(kevin, pldt.ID, "  PLDT Fibre  ")
-
-	require.NoError(t, err)
-	assert.Equal(t, "Internet PLDT", change.Before.Name)
-	assert.Equal(t, "PLDT Fibre", change.After.Name, "the name is trimmed")
-	require.Len(t, change.Snaps, 1)
-	assert.Equal(t, "PLDT Fibre", lineOf(t, change.Snaps[0], pldt.ID).BillName,
+	require.NoError(t, edit(t, tr, pldt.ID, renamed("  PLDT Fibre  ")))
+	assert.Equal(t, pldt.ID, billNamed(t, tr, "PLDT Fibre").ID, "the name is trimmed")
+	assert.Equal(t, "PLDT Fibre", lineOf(t, current(t, tr), pldt.ID).BillName,
 		"the name is read live, so the open month renames with it")
 }
 
@@ -70,15 +107,10 @@ func TestRenameACardRepointsEverythingChargedToIt(t *testing.T) {
 	openSeptember(t, tr)
 	airmiles := billNamed(t, tr, "RCBC Visa Airmiles")
 
-	change, err := tr.RenameBill(kevin, airmiles.ID, "RCBC Airmiles Visa")
-
-	require.NoError(t, err)
-	assert.Equal(t, 1, change.Charges, "Internet PLDT is the one bill charged to it")
-	assert.Equal(t, "→ RCBC Airmiles Visa", billNamed(t, tr, "Internet PLDT").ChannelLabel(),
-		"the standing list follows the rename")
-
+	require.NoError(t, edit(t, tr, airmiles.ID, renamed("RCBC Airmiles Visa")))
 	pldt := billNamed(t, tr, "Internet PLDT")
-	assert.Equal(t, "→ RCBC Airmiles Visa", lineOf(t, change.Snaps[0], pldt.ID).ChannelLabel(),
+	assert.Equal(t, "RCBC Airmiles Visa", pldt.CardName, "the standing list follows the rename")
+	assert.Equal(t, "RCBC Airmiles Visa", lineOf(t, current(t, tr), pldt.ID).CardName,
 		"so does the snapshot on the open month's payable")
 
 	var stale int64
@@ -91,9 +123,8 @@ func TestRenameRefusesANameAlreadyOnTheList(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
 
-	_, err := tr.RenameBill(kevin, water.ID, "batelec")
-
-	assert.ErrorIs(t, err, tracker.ErrBillExists, "the match is case-insensitive, as the index is")
+	assert.ErrorIs(t, edit(t, tr, water.ID, renamed("batelec")), tracker.ErrBillExists,
+		"the match is case-insensitive, as the index is")
 	assert.Equal(t, "Water", billNamed(t, tr, "Water").Name, "nothing was changed")
 }
 
@@ -101,25 +132,8 @@ func TestRenameToItsOwnNameIsAllowed(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
 
-	change, err := tr.RenameBill(kevin, water.ID, "WATER")
-
-	require.NoError(t, err)
-	assert.Equal(t, "WATER", change.After.Name, "a bill may be recapitalised")
-	assert.Zero(t, change.Charges, "and nothing is repointed, since it is the same card")
-}
-
-func TestAliasesAreWrittenAndCleared(t *testing.T) {
-	tr, _ := newTracker(t)
-	pldt := billNamed(t, tr, "Internet PLDT")
-
-	change, err := tr.SetBillAliases(kevin, pldt.ID, domain.ParseAliases("fibre, internet"))
-	require.NoError(t, err)
-	assert.Equal(t, []string{"fibre", "internet"}, change.After.Aliases)
-	assert.Equal(t, []string{"fibre", "internet"}, billNamed(t, tr, "Internet PLDT").Aliases)
-
-	change, err = tr.SetBillAliases(kevin, pldt.ID, nil)
-	require.NoError(t, err)
-	assert.Empty(t, change.After.Aliases, "an empty list takes the aliases back")
+	require.NoError(t, edit(t, tr, water.ID, renamed("WATER")))
+	assert.Equal(t, water.ID, billNamed(t, tr, "WATER").ID, "a bill may be recapitalised")
 }
 
 func TestMoveBillListsItUnderAnotherSectionLast(t *testing.T) {
@@ -127,21 +141,10 @@ func TestMoveBillListsItUnderAnotherSectionLast(t *testing.T) {
 	openSeptember(t, tr)
 	water := billNamed(t, tr, "Water")
 
-	change, err := tr.MoveBill(kevin, water.ID, "bahay")
-
-	require.NoError(t, err)
-	assert.Equal(t, "Bahay", change.Section, "the section is matched case-insensitively")
-
-	list, err := tr.BillList()
-	require.NoError(t, err)
-	for _, section := range list {
-		if section.Section.Name != "Bahay" {
-			continue
-		}
-		assert.Equal(t, "Water", section.Bills[len(section.Bills)-1].Name,
-			"it joins the end of its new section")
-	}
-	assert.Equal(t, change.After.SectionID, lineOf(t, change.Snaps[0], water.ID).SectionID,
+	require.NoError(t, edit(t, tr, water.ID, movedTo("bahay")))
+	assert.Equal(t, []string{"Bahay", "Water"}, sectionNames(t, tr, "Bahay"),
+		"it joins the end of its new section, which is matched case-insensitively")
+	assert.Equal(t, billNamed(t, tr, "Bahay").SectionID, lineOf(t, current(t, tr), water.ID).SectionID,
 		"the open month regroups it too")
 }
 
@@ -149,9 +152,7 @@ func TestMoveBillRefusesASectionThatIsNotThere(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
 
-	_, err := tr.MoveBill(kevin, water.ID, "Sundries")
-
-	assert.ErrorIs(t, err, tracker.ErrSectionUnknown)
+	assert.ErrorIs(t, edit(t, tr, water.ID, movedTo("Sundries")), tracker.ErrSectionUnknown)
 }
 
 func TestChangingAChannelRefitsTheOpenMonthToItsTransfers(t *testing.T) {
@@ -161,18 +162,15 @@ func TestChangingAChannelRefitsTheOpenMonthToItsTransfers(t *testing.T) {
 	water := billNamed(t, tr, "Water")
 
 	// Money into BPI funds everything on that channel; Kevin's own bills are untouched.
-	_, err := tr.RecordTransfer(kevin, snap.Cycle.ID, domain.SheenaBPI, 500_00)
-	require.NoError(t, err)
+	require.NoError(t, tr.RecordTransfer(kevin, snap.Cycle.ID, domain.SheenaBPI, 500_00))
 
-	moved, err := tr.SetBillChannel(kevin, bpiCC.ID, domain.SheenaPSBank, "")
-	require.NoError(t, err)
-	assert.Equal(t, domain.StatusDue, lineOf(t, moved.Snaps[0], bpiCC.ID).Status,
+	require.NoError(t, edit(t, tr, bpiCC.ID, paidThrough(domain.SheenaPSBank, "")))
+	assert.Equal(t, domain.StatusDue, lineOf(t, current(t, tr), bpiCC.ID).Status,
 		"moved to an account with no transfer, it goes back to due")
-	assert.Equal(t, domain.SheenaPSBank, lineOf(t, moved.Snaps[0], bpiCC.ID).Channel)
+	assert.Equal(t, domain.SheenaPSBank, lineOf(t, current(t, tr), bpiCC.ID).Channel)
 
-	joined, err := tr.SetBillChannel(kevin, water.ID, domain.SheenaBPI, "")
-	require.NoError(t, err)
-	assert.Equal(t, domain.StatusFunded, lineOf(t, joined.Snaps[0], water.ID).Status,
+	require.NoError(t, edit(t, tr, water.ID, paidThrough(domain.SheenaBPI, "")))
+	assert.Equal(t, domain.StatusFunded, lineOf(t, current(t, tr), water.ID).Status,
 		"moved onto an account already funded, it is funded")
 }
 
@@ -186,27 +184,23 @@ func TestChangingAChannelLeavesWhatIsPaidAloneAndClosedMonthsUntouched(t *testin
 	_, err = tr.MarkPaid(kevin, lineOf(t, snap, water.ID).ID)
 	require.NoError(t, err)
 
-	change, err := tr.SetBillChannel(kevin, water.ID, domain.SheenaBDO, "")
-	require.NoError(t, err)
+	require.NoError(t, edit(t, tr, water.ID, paidThrough(domain.SheenaBDO, "")))
 
-	after := lineOf(t, change.Snaps[0], water.ID)
+	after := lineOf(t, current(t, tr), water.ID)
 	assert.Equal(t, domain.StatusPaid, after.Status, "a paid line stays paid")
 	assert.Equal(t, domain.KevinDirect, after.Channel, "and keeps the channel it was paid through")
 
 	// Unpaid again, it is owed through wherever the bill is paid now.
-	undone, err := tr.Undo(kevin, after.ID, 0)
+	undone, err := undo(t, tr, kevin, after.ID)
 	require.NoError(t, err)
 	assert.Equal(t, domain.SheenaBDO, undone.After.Channel)
 	assert.Equal(t, domain.SheenaBDO, lineOf(t, undone.Snap, water.ID).Channel)
 
 	// A closed month records what actually paid it, so it keeps the old channel.
 	require.NoError(t, db.Exec(`UPDATE cycles SET closed_at = opened_at WHERE id = ?`, snap.Cycle.ID).Error)
-	_, err = tr.SetBillChannel(kevin, water.ID, domain.KevinDirect, "")
-	require.NoError(t, err)
+	require.NoError(t, edit(t, tr, water.ID, paidThrough(domain.KevinDirect, "")))
 
-	closed, err := tr.Snapshot(snap.Cycle.ID)
-	require.NoError(t, err)
-	assert.Equal(t, domain.SheenaBDO, lineOf(t, closed, water.ID).Channel,
+	assert.Equal(t, domain.SheenaBDO, lineOf(t, current(t, tr), water.ID).Channel,
 		"a settled month is left exactly as it was")
 }
 
@@ -222,29 +216,24 @@ func TestEditBillLeavesAnEventOnlyForWhatChanged(t *testing.T) {
 	water := billNamed(t, tr, "Water")
 	spec := specOf(water, "Utilities")
 
-	change, err := tr.EditBill(kevin, water.ID, spec)
-	require.NoError(t, err)
-	assert.Equal(t, water, change.After)
+	require.NoError(t, tr.EditBill(kevin, water.ID, spec))
+	assert.Equal(t, water, billNamed(t, tr, "Water"))
 	assert.Empty(t, actionsFor(t, db, water.ID), "saving it as it stands is no change")
 
 	spec.DueDay = 27
-	_, err = tr.EditBill(kevin, water.ID, spec)
-	require.NoError(t, err)
+	require.NoError(t, tr.EditBill(kevin, water.ID, spec))
 	assert.Equal(t, []string{"bill.due_day"}, actionsFor(t, db, water.ID))
 
-	change, err = tr.EditBill(kevin, water.ID, tracker.BillSpec{Name: " Maynilad ", Section: "BDO",
-		Channel: domain.SheenaBDO, CardLast4: "1234", DueDay: 3, DueNextMonth: true, AutoDebited: true})
-	require.NoError(t, err)
+	require.NoError(t, tr.EditBill(kevin, water.ID, tracker.BillSpec{Name: " Maynilad ", Section: "BDO",
+		Channel: domain.SheenaBDO, CardLast4: "1234", DueDay: 3, DueNextMonth: true, AutoDebited: true}))
 	assert.Equal(t, []string{"bill.rename", "bill.move_section", "bill.repoint", "bill.change_channel",
 		"bill.card_last4", "bill.due_day", "bill.auto_debited"}, actionsFor(t, db, water.ID)[1:])
-	assert.Equal(t, 27, change.Before.DueDay)
 	after := billNamed(t, tr, "Maynilad")
-	assert.Equal(t, after, change.After)
 	assert.Equal(t, "due 3 next month", after.DueLabel())
 	assert.Equal(t, "1234", after.CardLast4)
 	assert.True(t, after.AutoDebited)
 	assert.Equal(t, []string{"BDO JCB CC", "BDO Unionpay CC", "BDO Home Loan", "Maynilad"}, sectionNames(t, tr, "BDO"))
-	assert.Equal(t, domain.SheenaBDO, lineOf(t, change.Snaps[0], water.ID).Channel)
+	assert.Equal(t, domain.SheenaBDO, lineOf(t, current(t, tr), water.ID).Channel)
 }
 
 func TestEditBillIsAllOrNothing(t *testing.T) {
@@ -267,65 +256,45 @@ func TestEditBillIsAllOrNothing(t *testing.T) {
 	} {
 		spec := good
 		tt.spoil(&spec)
-		_, err := tr.EditBill(kevin, card.ID, spec)
-		assert.ErrorIs(t, err, tt.want, name)
+		assert.ErrorIs(t, tr.EditBill(kevin, card.ID, spec), tt.want, name)
 	}
 
 	assert.Equal(t, card, billNamed(t, tr, "RCBC Visa Airmiles"))
 	assert.Equal(t, "RCBC Visa Airmiles", billNamed(t, tr, "Internet PLDT").CardName, "nor were its charges repointed")
-	snap, err := tr.CurrentSnapshot()
-	require.NoError(t, err)
-	assert.Equal(t, domain.SheenaBPI, lineOf(t, snap, card.ID).Channel)
+	assert.Equal(t, domain.SheenaBPI, lineOf(t, current(t, tr), card.ID).Channel)
 	assert.Empty(t, actionsFor(t, db, card.ID))
 
-	change, err := tr.EditBill(kevin, card.ID, good)
-	require.NoError(t, err)
-	assert.Equal(t, 1, change.Charges)
+	require.NoError(t, tr.EditBill(kevin, card.ID, good))
 	pldt := billNamed(t, tr, "Internet PLDT")
 	assert.Equal(t, "Airmiles", pldt.CardName)
-	assert.Equal(t, "Airmiles", lineOf(t, change.Snaps[0], pldt.ID).CardName)
+	assert.Equal(t, "Airmiles", lineOf(t, current(t, tr), pldt.ID).CardName)
 }
 
 func TestChangingAChannelToACardNeedsTheCardsName(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
 
-	_, err := tr.SetBillChannel(kevin, water.ID, domain.ChargedToCard, "")
-	assert.ErrorIs(t, err, domain.ErrCardNameRequired)
+	assert.ErrorIs(t, edit(t, tr, water.ID, paidThrough(domain.ChargedToCard, "")), domain.ErrCardNameRequired)
 
-	_, err = tr.SetBillChannel(kevin, water.ID, domain.KevinDirect, "BPI Visa CC")
-	assert.ErrorIs(t, err, domain.ErrCardNameUnwanted)
+	assert.ErrorIs(t, edit(t, tr, water.ID, paidThrough(domain.KevinDirect, "BPI Visa CC")), domain.ErrCardNameUnwanted)
 
-	change, err := tr.SetBillChannel(kevin, water.ID, domain.ChargedToCard, "BPI Visa CC")
-	require.NoError(t, err)
-	assert.Equal(t, "→ BPI Visa CC", change.After.ChannelLabel())
+	require.NoError(t, edit(t, tr, water.ID, paidThrough(domain.ChargedToCard, "BPI Visa CC")))
+	assert.Equal(t, "BPI Visa CC", billNamed(t, tr, "Water").CardName)
 }
 
 func TestCardDigitsAndDueDaysAreWrittenAndCleared(t *testing.T) {
 	tr, _ := newTracker(t)
 	bpiCC := billNamed(t, tr, "BPI Visa CC")
 
-	change, err := tr.SetCardLast4(kevin, bpiCC.ID, "4321")
-	require.NoError(t, err)
-	assert.Equal(t, "BPI Visa CC ••4321", change.After.DisplayName())
+	require.NoError(t, edit(t, tr, bpiCC.ID, func(s *tracker.BillSpec) { s.CardLast4, s.DueDay = "4321", 14 }))
+	changed := billNamed(t, tr, "BPI Visa CC")
+	assert.Equal(t, "BPI Visa CC ••4321", changed.DisplayName())
+	assert.Equal(t, "due 14", changed.DueLabel())
 
-	change, err = tr.SetCardLast4(kevin, bpiCC.ID, "")
-	require.NoError(t, err)
-	assert.Equal(t, "BPI Visa CC", change.After.DisplayName())
-
-	_, err = tr.SetCardLast4(kevin, bpiCC.ID, "12")
-	assert.ErrorIs(t, err, domain.ErrLast4Invalid)
-
-	change, err = tr.SetDueDay(kevin, bpiCC.ID, 14)
-	require.NoError(t, err)
-	assert.Equal(t, "due 14", change.After.DueLabel())
-
-	change, err = tr.SetDueDay(kevin, bpiCC.ID, 0)
-	require.NoError(t, err)
-	assert.Empty(t, change.After.DueLabel(), "0 means no fixed day")
-
-	_, err = tr.SetDueDay(kevin, bpiCC.ID, 32)
-	assert.ErrorIs(t, err, domain.ErrDueDayInvalid)
+	require.NoError(t, edit(t, tr, bpiCC.ID, func(s *tracker.BillSpec) { s.CardLast4, s.DueDay = "", 0 }))
+	changed = billNamed(t, tr, "BPI Visa CC")
+	assert.Equal(t, "BPI Visa CC", changed.DisplayName())
+	assert.Empty(t, changed.DueLabel(), "0 means no fixed day")
 }
 
 func TestReorderMovesABillWithinItsSectionAndRenumbersIt(t *testing.T) {
@@ -333,35 +302,27 @@ func TestReorderMovesABillWithinItsSectionAndRenumbersIt(t *testing.T) {
 	openSeptember(t, tr)
 	homeLoan := billNamed(t, tr, "BDO Home Loan")
 
-	change, err := tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 1})
-
-	require.NoError(t, err)
-	assert.Equal(t, 1, change.After.DisplayOrder)
+	require.NoError(t, tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 1}))
 	assert.Equal(t, []string{"BDO Home Loan", "BDO JCB CC", "BDO Unionpay CC"},
 		sectionNames(t, tr, "BDO"), "the rest slide down")
 
-	_, err = tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Step: 1})
-	require.NoError(t, err)
+	require.NoError(t, tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Step: 1}))
 	assert.Equal(t, []string{"BDO JCB CC", "BDO Home Loan", "BDO Unionpay CC"},
 		sectionNames(t, tr, "BDO"), "one step down swaps it with the next")
 
-	_, err = tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 99})
-	require.NoError(t, err)
+	require.NoError(t, tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 99}))
 	assert.Equal(t, []string{"BDO JCB CC", "BDO Unionpay CC", "BDO Home Loan"},
 		sectionNames(t, tr, "BDO"), "a position past the end is the end")
 }
 
-func TestReorderShowsOnTheBoardInEveryOpenMonth(t *testing.T) {
+func TestReorderShowsInEveryOpenMonth(t *testing.T) {
 	tr, _ := newTracker(t)
 	openSeptember(t, tr)
 	homeLoan := billNamed(t, tr, "BDO Home Loan")
 
-	change, err := tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 1})
-
-	require.NoError(t, err)
-	require.Len(t, change.Snaps, 1)
+	require.NoError(t, tr.ReorderBill(kevin, homeLoan.ID, domain.Placement{Position: 1}))
 	var bdo []string
-	for _, group := range change.Snaps[0].SectionGroups() {
+	for _, group := range current(t, tr).SectionGroups() {
 		if group.Section.Name != "BDO" {
 			continue
 		}
@@ -376,18 +337,19 @@ func TestReorderSectionMovesAHeadingForEveryMonth(t *testing.T) {
 	tr, _ := newTracker(t)
 	openSeptember(t, tr)
 
-	change, err := tr.ReorderSection(kevin, "utilities", domain.Placement{Position: 1})
+	moved, err := tr.ReorderSection(kevin, "utilities", domain.Placement{Position: 1})
 
 	require.NoError(t, err)
-	assert.Equal(t, "Utilities", change.Section.Name)
-	assert.Equal(t, 1, change.Section.DisplayOrder)
-	require.Len(t, change.Sections, 9)
-	assert.Equal(t, "Utilities", change.Sections[0].Name)
-	assert.Equal(t, "UnionBank", change.Sections[1].Name, "the rest slide down")
+	assert.Equal(t, "Utilities", moved.Name)
+	assert.Equal(t, 1, moved.DisplayOrder)
+	sections, err := tr.Sections()
+	require.NoError(t, err)
+	require.Len(t, sections, 9)
+	assert.Equal(t, moved, sections[0])
+	assert.Equal(t, "UnionBank", sections[1].Name, "the rest slide down")
+	assert.Equal(t, 2, sections[1].DisplayOrder)
 
-	require.Len(t, change.Snaps, 1)
-	assert.Equal(t, "Utilities", change.Snaps[0].SectionGroups()[0].Section.Name,
-		"the open month's board regroups at once")
+	assert.Equal(t, "Utilities", current(t, tr).SectionGroups()[0].Section.Name, "the open month regroups at once")
 }
 
 func TestReorderSectionRefusesAHeadingThatIsNotThere(t *testing.T) {
@@ -409,15 +371,13 @@ func TestArchiveTakesTheUnpaidLinesOffTheOpenBoardAndKeepsThePaidOnes(t *testing
 	_, err = tr.MarkPaid(kevin, lineOf(t, snap, water.ID).ID)
 	require.NoError(t, err)
 
-	paid, err := tr.ArchiveBill(kevin, water.ID)
-	require.NoError(t, err)
-	assert.Zero(t, paid.Lines, "a paid line is a record of the month and stays")
-	assert.Equal(t, domain.StatusPaid, lineOf(t, paid.Snaps[0], water.ID).Status)
+	require.NoError(t, tr.ArchiveBill(kevin, water.ID))
+	assert.Equal(t, domain.StatusPaid, lineOf(t, current(t, tr), water.ID).Status,
+		"a paid line is a record of the month and stays")
 
-	unpaid, err := tr.ArchiveBill(kevin, batelec.ID)
-	require.NoError(t, err)
-	assert.Equal(t, -1, unpaid.Lines, "an unpaid line leaves the board")
-	for _, p := range unpaid.Snaps[0].Payables {
+	require.NoError(t, tr.ArchiveBill(kevin, batelec.ID))
+	assert.Len(t, current(t, tr).Payables, 12, "an unpaid line leaves the board")
+	for _, p := range current(t, tr).Payables {
 		assert.NotEqual(t, batelec.ID, p.BillID, "Batelec is off the september board")
 	}
 	assert.True(t, billNamed(t, tr, "Batelec").Archived)
@@ -440,10 +400,9 @@ func TestArchiveKeepsTheHistoryOfTheMonthsItWasPaidIn(t *testing.T) {
 	require.NoError(t, err)
 	_, err = tr.MarkPaid(kevin, lineOf(t, snap, water.ID).ID)
 	require.NoError(t, err)
-	_, err = tr.ArchiveBill(kevin, water.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.ArchiveBill(kevin, water.ID))
 
-	history, err := tr.History(water.ID, 12)
+	history, err := tr.History(water.ID)
 
 	require.NoError(t, err)
 	require.Len(t, history.Entries, 1)
@@ -466,28 +425,20 @@ func TestArchivingTheLastUnpaidBillClosesTheMonth(t *testing.T) {
 	_, err = tr.SetAmount(kevin, lineOf(t, snap, settled.ID).ID, 0)
 	require.NoError(t, err)
 
-	change, err := tr.ArchiveBill(kevin, going.ID)
-
-	require.NoError(t, err)
-	require.Len(t, change.Closed, 1, "nothing is left owing, so the month is settled")
-	assert.Equal(t, domain.Month{Year: 2026, Month: 9}, change.Closed[0].Cycle.Month)
-	assert.True(t, change.Snaps[0].Cycle.Closed())
+	require.NoError(t, tr.ArchiveBill(kevin, going.ID))
+	assert.True(t, current(t, tr).Cycle.Closed(), "nothing is left owing, so the month is settled")
 }
 
 func TestAnArchivedBillIsKeptRatherThanEdited(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
-	_, err := tr.ArchiveBill(kevin, water.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.ArchiveBill(kevin, water.ID))
 
-	_, err = tr.RenameBill(kevin, water.ID, "Maynilad")
-	assert.ErrorIs(t, err, tracker.ErrBillArchived)
+	assert.ErrorIs(t, edit(t, tr, water.ID, renamed("Maynilad")), tracker.ErrBillArchived)
 
-	_, err = tr.SetBillChannel(kevin, water.ID, domain.SheenaBDO, "")
-	assert.ErrorIs(t, err, tracker.ErrBillArchived)
+	assert.ErrorIs(t, edit(t, tr, water.ID, paidThrough(domain.SheenaBDO, "")), tracker.ErrBillArchived)
 
-	_, err = tr.ArchiveBill(kevin, water.ID)
-	assert.ErrorIs(t, err, tracker.ErrBillArchived, "archiving twice is not a change")
+	assert.ErrorIs(t, tr.ArchiveBill(kevin, water.ID), tracker.ErrBillArchived, "archiving twice is not a change")
 }
 
 func TestRestorePutsABillBackWithABlankLineInEveryOpenMonth(t *testing.T) {
@@ -497,17 +448,12 @@ func TestRestorePutsABillBackWithABlankLineInEveryOpenMonth(t *testing.T) {
 
 	_, err := tr.SetAmount(kevin, lineOf(t, snap, batelec.ID).ID, 999_00)
 	require.NoError(t, err)
-	_, err = tr.ArchiveBill(kevin, batelec.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.ArchiveBill(kevin, batelec.ID))
 
-	change, err := tr.RestoreBill(kevin, batelec.ID)
+	require.NoError(t, tr.RestoreBill(kevin, batelec.ID))
+	assert.Equal(t, batelec, billNamed(t, tr, "Batelec"))
 
-	require.NoError(t, err)
-	assert.Equal(t, 1, change.Lines)
-	assert.False(t, change.After.Archived)
-	assert.Equal(t, "Utilities", change.Section)
-
-	back := lineOf(t, change.Snaps[0], batelec.ID)
+	back := lineOf(t, current(t, tr), batelec.ID)
 	assert.Equal(t, domain.StatusDue, back.Status)
 	require.True(t, back.AmountKnown(), "the line was withdrawn, not deleted")
 	assert.EqualValues(t, 999_00, *back.AmountCents, "so its figure comes back with it")
@@ -520,17 +466,15 @@ func TestArchivingHidesTheLineFromTheHistoryUntilItIsRestored(t *testing.T) {
 
 	_, err := tr.SetAmount(kevin, lineOf(t, snap, batelec.ID).ID, 999_00)
 	require.NoError(t, err)
-	_, err = tr.ArchiveBill(kevin, batelec.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.ArchiveBill(kevin, batelec.ID))
 
-	history, err := tr.History(batelec.ID, 12)
+	history, err := tr.History(batelec.ID)
 	require.NoError(t, err)
 	assert.Empty(t, history.Entries, "a month it was withdrawn from owes nothing to show")
 
-	_, err = tr.RestoreBill(kevin, batelec.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.RestoreBill(kevin, batelec.ID))
 
-	history, err = tr.History(batelec.ID, 12)
+	history, err = tr.History(batelec.ID)
 	require.NoError(t, err)
 	assert.Len(t, history.Entries, 1, "and has it again once the bill is back")
 }
@@ -549,59 +493,43 @@ func TestRestoringWhatClosedAMonthOpensItAgain(t *testing.T) {
 	snap := openSeptember(t, tr)
 	_, err = tr.SetAmount(kevin, lineOf(t, snap, settled.ID).ID, 0)
 	require.NoError(t, err)
-	closed, err := tr.ArchiveBill(kevin, going.ID)
-	require.NoError(t, err)
-	require.Len(t, closed.Closed, 1)
+	require.NoError(t, tr.ArchiveBill(kevin, going.ID))
+	require.True(t, current(t, tr).Cycle.Closed())
 
-	change, err := tr.RestoreBill(kevin, going.ID)
-
-	require.NoError(t, err)
-	require.Len(t, change.Snaps, 1, "and its board is redrawn")
-	require.Len(t, change.Reopened, 1, "September owes something again")
-	assert.Equal(t, domain.Month{Year: 2026, Month: 9}, change.Reopened[0].Cycle.Month)
-	assert.False(t, change.Reopened[0].Cycle.Closed())
+	require.NoError(t, tr.RestoreBill(kevin, going.ID))
+	assert.False(t, current(t, tr).Cycle.Closed(), "September owes something again")
 }
 
 func TestRestoreRefusesWhenTheNameHasBeenTakenBack(t *testing.T) {
 	tr, _ := newTracker(t)
 	water := billNamed(t, tr, "Water")
-	_, err := tr.ArchiveBill(kevin, water.ID)
-	require.NoError(t, err)
-	_, err = tr.AddBill(kevin, tracker.BillSpec{
+	require.NoError(t, tr.ArchiveBill(kevin, water.ID))
+	_, err := tr.AddBill(kevin, tracker.BillSpec{
 		Name: "water", Section: "Utilities", Channel: domain.KevinDirect})
 	require.NoError(t, err)
 
-	_, err = tr.RestoreBill(kevin, water.ID)
-
-	assert.ErrorIs(t, err, tracker.ErrBillExists)
+	assert.ErrorIs(t, tr.RestoreBill(kevin, water.ID), tracker.ErrBillExists)
 }
 
 func TestRestoreRefusesABillThatNeverLeft(t *testing.T) {
 	tr, _ := newTracker(t)
 
-	_, err := tr.RestoreBill(kevin, billNamed(t, tr, "Water").ID)
-
-	assert.ErrorIs(t, err, tracker.ErrBillActive)
+	assert.ErrorIs(t, tr.RestoreBill(kevin, billNamed(t, tr, "Water").ID), tracker.ErrBillActive)
 }
 
-func TestAChangeLeavesASettledMonthsBoardAlone(t *testing.T) {
+func TestAChangeLeavesASettledMonthClosed(t *testing.T) {
 	tr, db := newTracker(t)
 	snap := openSeptember(t, tr)
 	require.NoError(t, db.Exec(`UPDATE cycles SET closed_at = opened_at WHERE id = ?`, snap.Cycle.ID).Error)
 
-	change, err := tr.RenameBill(kevin, billNamed(t, tr, "Water").ID, "Maynilad")
-
-	require.NoError(t, err)
-	assert.Empty(t, change.Snaps,
-		"a settled month's board is a record; Telegram will not let a bot edit one that old anyway")
+	require.NoError(t, edit(t, tr, billNamed(t, tr, "Water").ID, renamed("Maynilad")))
+	assert.True(t, current(t, tr).Cycle.Closed(), "a settled month is a record")
 }
 
 func TestAChangeToTheListIsRefusedForABillThatIsNotThere(t *testing.T) {
 	tr, _ := newTracker(t)
 
-	_, err := tr.RenameBill(kevin, 9999, "Anything")
-
-	assert.ErrorIs(t, err, tracker.ErrBillUnknown)
+	assert.ErrorIs(t, edit(t, tr, 9999, renamed("Anything")), tracker.ErrBillUnknown)
 }
 
 func TestEveryChangeToTheListLeavesItsOwnEvent(t *testing.T) {
@@ -609,22 +537,17 @@ func TestEveryChangeToTheListLeavesItsOwnEvent(t *testing.T) {
 	openSeptember(t, tr)
 	water := billNamed(t, tr, "Water")
 
-	_, err := tr.RenameBill(kevin, water.ID, "Maynilad")
-	require.NoError(t, err)
-	_, err = tr.MoveBill(kevin, water.ID, "Bahay")
-	require.NoError(t, err)
-	_, err = tr.SetBillChannel(kevin, water.ID, domain.SheenaBDO, "")
-	require.NoError(t, err)
-	_, err = tr.ArchiveBill(kevin, water.ID)
-	require.NoError(t, err)
+	require.NoError(t, edit(t, tr, water.ID, renamed("Maynilad")))
+	require.NoError(t, edit(t, tr, water.ID, movedTo("Bahay")))
+	require.NoError(t, edit(t, tr, water.ID, paidThrough(domain.SheenaBDO, "")))
+	require.NoError(t, tr.ArchiveBill(kevin, water.ID))
 
 	assert.Equal(t, []string{
 		"bill.rename", "bill.move_section", "bill.repoint", "bill.change_channel",
 		"bill.unlist", "bill.archive",
 	}, actionsFor(t, db, water.ID))
 
-	_, err = tr.RestoreBill(kevin, water.ID)
-	require.NoError(t, err)
+	require.NoError(t, tr.RestoreBill(kevin, water.ID))
 	assert.Equal(t, []string{"bill.relist", "bill.restore"},
 		actionsFor(t, db, water.ID)[6:], "and putting it back leaves its own")
 }

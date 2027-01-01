@@ -1,7 +1,15 @@
 services:
   bot:
     image: kevinjake/bills-bot:latest
+    # COOKIE_SECURE, SCHEDULER_ENABLED and API_TOKEN come from here.
     env_file: .env
+    environment:
+      # .env has the values for `go run`. In the container the database has to be on the volume,
+      # and the port published below has to be the one listened on.
+      SQLITE_PATH: /data/bills.db
+      LISTEN_ADDR: ":8080"
+    ports:
+      - "8080:8080"
     volumes:
       - ./data:/data
     restart: unless-stopped

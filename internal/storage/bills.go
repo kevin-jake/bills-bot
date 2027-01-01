@@ -155,7 +155,6 @@ func UpdateBill(db *gorm.DB, b *Bill) error {
 	b.UpdatedAt = time.Now().UTC()
 	err := db.Model(&Bill{}).Where("id = ?", b.ID).Updates(map[string]any{
 		"name":           b.Name,
-		"aliases":        b.Aliases,
 		"section_id":     b.SectionID,
 		"channel":        b.Channel,
 		"card_name":      b.CardName,
@@ -173,20 +172,20 @@ func UpdateBill(db *gorm.DB, b *Bill) error {
 	return nil
 }
 
-// RenameCardName repoints everything that names a card by name at its new name, and
-// returns how many Bills were repointed. A Bill charged to a card carries that card's name
-// in the standing list and in every Payable snapshot of it, so a rename that reached only
-// the card itself would leave the charges pointing at a card that no longer exists.
-func RenameCardName(db *gorm.DB, from, to string) (int, error) {
-	bills := db.Model(&Bill{}).Where("card_name = ?", from).Update("card_name", to)
-	if bills.Error != nil {
-		return 0, fmt.Errorf("repoint bills charged to %q: %w", from, bills.Error)
-	}
-	err := db.Model(&Payable{}).Where("card_name = ?", from).Update("card_name", to).Error
+// RenameCardName repoints everything that names a card by name at its new name. A Bill
+// charged to a card carries that card's name in the standing list and in every Payable
+// snapshot of it, so a rename that reached only the card itself would leave the charges
+// pointing at a card that no longer exists.
+func RenameCardName(db *gorm.DB, from, to string) error {
+	err := db.Model(&Bill{}).Where("card_name = ?", from).Update("card_name", to).Error
 	if err != nil {
-		return 0, fmt.Errorf("repoint payables charged to %q: %w", from, err)
+		return fmt.Errorf("repoint bills charged to %q: %w", from, err)
 	}
-	return int(bills.RowsAffected), nil
+	err = db.Model(&Payable{}).Where("card_name = ?", from).Update("card_name", to).Error
+	if err != nil {
+		return fmt.Errorf("repoint payables charged to %q: %w", from, err)
+	}
+	return nil
 }
 
 // ListSectionBills returns the active Bills under one Section in display order, which is
@@ -201,19 +200,7 @@ func ListSectionBills(db *gorm.DB, sectionID int64) ([]Bill, error) {
 	return bills, nil
 }
 
-// FindSection returns the Section with id, or nil when there is none.
-func FindSection(db *gorm.DB, id int64) (*Section, error) {
-	var found []Section
-	if err := db.Where("id = ?", id).Limit(1).Find(&found).Error; err != nil {
-		return nil, fmt.Errorf("find section %d: %w", id, err)
-	}
-	if len(found) == 0 {
-		return nil, nil
-	}
-	return &found[0], nil
-}
-
-// SetSectionOrder moves a Section in the Board's running order.
+// SetSectionOrder moves a Section in the display order.
 func SetSectionOrder(db *gorm.DB, id int64, order int) error {
 	err := db.Model(&Section{}).Where("id = ?", id).Update("display_order", order).Error
 	if err != nil {

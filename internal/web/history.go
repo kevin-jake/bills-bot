@@ -140,7 +140,7 @@ func (s *server) newBillHistoryPage(r *http.Request) (billHistoryPage, error) {
 	if err != nil {
 		return billHistoryPage{}, err
 	}
-	history, err := s.tracker.History(bill.ID, -1) // SQLite reads a negative limit as none
+	history, err := s.tracker.History(bill.ID)
 	if err != nil {
 		return billHistoryPage{}, err
 	}

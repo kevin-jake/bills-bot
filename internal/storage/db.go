@@ -20,7 +20,7 @@ import (
 //   - busy_timeout stops a concurrent write from failing instantly.
 const pragmas = "_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 
-// Open connects to the SQLite file at path with the pragmas the bot depends on.
+// Open connects to the SQLite file at path with the pragmas the app depends on.
 func Open(path string) (*gorm.DB, error) {
 	dsn := fmt.Sprintf("file:%s?%s", path, pragmas)
 
@@ -38,7 +38,7 @@ func Open(path string) (*gorm.DB, error) {
 }
 
 // verifyPragmas fails loudly if foreign keys did not actually get enabled, rather than
-// letting the bot run with silently unenforced references.
+// letting the app run with silently unenforced references.
 func verifyPragmas(db *gorm.DB) error {
 	var on int
 	if err := db.Raw("PRAGMA foreign_keys").Scan(&on).Error; err != nil {

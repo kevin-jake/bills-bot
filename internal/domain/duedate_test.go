@@ -10,10 +10,10 @@ import (
 )
 
 func TestDisplayNameCarriesACardsLastFourDigits(t *testing.T) {
-	card := domain.Bill{Name: "BPI Visa CC", CardLast4: "7577"}
+	card := domain.Bill{Name: "BPI Visa CC", CardLast4: "1234"}
 	loan := domain.Bill{Name: "PSBank Car Loan"}
 
-	assert.Equal(t, "BPI Visa CC ••7577", card.DisplayName())
+	assert.Equal(t, "BPI Visa CC ••1234", card.DisplayName())
 	assert.Equal(t, "PSBank Car Loan", loan.DisplayName(), "a loan has no digits to show")
 }
 
@@ -50,11 +50,11 @@ func TestValidateCardLast4(t *testing.T) {
 		last4   string
 		wantErr error
 	}{
-		{"four digits", "7577", nil},
+		{"four digits", "1234", nil},
 		{"leading zero", "0042", nil},
 		{"none, as a loan has", "", nil},
 		{"too few", "757", domain.ErrLast4Invalid},
-		{"too many", "75770", domain.ErrLast4Invalid},
+		{"too many", "12340", domain.ErrLast4Invalid},
 		{"not digits", "75x7", domain.ErrLast4Invalid},
 	}
 	for _, tt := range tests {
@@ -95,23 +95,21 @@ func TestPayableDueDate(t *testing.T) {
 		payable domain.Payable
 		month   domain.Month
 		want    time.Time
-		label   string
 	}{
-		{"its bill's due day", domain.Payable{DueDay: 25}, december, day(2026, 12, 25), "due 25"},
+		{"its bill's due day", domain.Payable{DueDay: 25}, december, day(2026, 12, 25)},
 		{"the month after, over new year", domain.Payable{DueDay: 5, DueNextMonth: true},
-			december, day(2027, 1, 5), "due 5 next month"},
+			december, day(2027, 1, 5)},
 		{"the month after is the short one", domain.Payable{DueDay: 31, DueNextMonth: true},
-			december.Next(), day(2027, 2, 28), "due 31 next month"},
+			december.Next(), day(2027, 2, 28)},
 		{"a correction beats both", domain.Payable{DueDay: 5, DueNextMonth: true,
-			CorrectedDueDate: day(2027, 1, 7)}, december, day(2027, 1, 7), "due 7 Jan"},
+			CorrectedDueDate: day(2027, 1, 7)}, december, day(2027, 1, 7)},
 		{"a correction needs no due day", domain.Payable{CorrectedDueDate: day(2026, 12, 9)},
-			december, day(2026, 12, 9), "due 9 Dec"},
-		{"no due day, whatever the month", domain.Payable{DueNextMonth: true}, december, time.Time{}, ""},
+			december, day(2026, 12, 9)},
+		{"no due day, whatever the month", domain.Payable{DueNextMonth: true}, december, time.Time{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, tt.payable.DueDate(tt.month))
-			assert.Equal(t, tt.label, tt.payable.DueLabel())
 		})
 	}
 }

@@ -4,9 +4,6 @@ package domain
 // Cycles rather than one Cycle read across Bills, which is the other way the household
 // looks at the sticky note.
 type History struct {
-	// Bill is the Bill's name as it reads now, digits and all, even for months paid before
-	// it was renamed or its card reissued.
-	Bill string
 	// Entries are the months the Bill has been in, newest first.
 	Entries []HistoryEntry
 }
@@ -43,7 +40,7 @@ func (h History) Average() (cents int64, months int) {
 type Names map[int64]string
 
 // Of names whoever an id belongs to. A Payable nobody has paid has no id at all; the id 0
-// is the bot ticking off a month that came to nothing, which is nobody in particular.
+// is the app ticking off a month that came to nothing, which is nobody in particular.
 func (n Names) Of(actorID *int64) string {
 	switch {
 	case actorID == nil:

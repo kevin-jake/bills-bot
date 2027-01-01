@@ -1,5 +1,4 @@
-// Command bot serves the household's bills app, and runs its Telegram bot while one is
-// configured.
+// Command bot serves the household's bills app.
 package main
 
 import (
@@ -13,7 +12,6 @@ import (
 	"github.com/kevin-jake/bills-bot/internal/config"
 	"github.com/kevin-jake/bills-bot/internal/scheduler"
 	"github.com/kevin-jake/bills-bot/internal/storage"
-	"github.com/kevin-jake/bills-bot/internal/telegram"
 	"github.com/kevin-jake/bills-bot/internal/tracker"
 	"github.com/kevin-jake/bills-bot/internal/web"
 	"gorm.io/gorm"
@@ -56,17 +54,9 @@ func serve() error {
 	}
 	tr := tracker.New(db)
 
-	if cfg.TelegramToken != "" {
-		bot, err := telegram.New(cfg, tr)
-		if err != nil {
-			return err
-		}
-		go bot.Start()
-	}
-
-	// The scheduler runs beside the web server and the bot, all going through the same
-	// Tracker, whose mutex is what keeps a month opening at eight in the morning from crossing
-	// a tap on the Board. Local work turns it off, so a dev database is not opened months ahead.
+	// The scheduler runs beside the web server, both going through the same Tracker, whose
+	// mutex is what keeps a month opening at eight in the morning from crossing a change made
+	// on the Board. Local work turns it off, so a dev database is not opened months ahead.
 	if cfg.SchedulerEnabled {
 		jobs := scheduler.New(tr)
 		jobs.Start()

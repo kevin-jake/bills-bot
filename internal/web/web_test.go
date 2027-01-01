@@ -223,11 +223,9 @@ func TestBoard(t *testing.T) {
 	amount("Bahay", 55500)
 	_, err := a.tracker.MarkPaid(kevin, bills["Water"].ID)
 	require.NoError(t, err)
-	_, err = a.tracker.RecordTransfer(kevin, bills["Bahay"].CycleID, domain.SheenaBPI, 60000)
-	require.NoError(t, err)
+	require.NoError(t, a.tracker.RecordTransfer(kevin, bills["Bahay"].CycleID, domain.SheenaBPI, 60000))
 
-	_, err = a.tracker.RecordTransfer(kevin, bills["Bahay"].CycleID, domain.SheenaPSBank, 100)
-	require.NoError(t, err)
+	require.NoError(t, a.tracker.RecordTransfer(kevin, bills["Bahay"].CycleID, domain.SheenaPSBank, 100))
 	amount("PSBank Car Loan", 66600)
 
 	page := text(a.do("GET", "/", nil))

@@ -25,16 +25,14 @@ func TestOpenCycleCopiesTheStandingListWithEveryAmountUnknown(t *testing.T) {
 	assert.NotZero(t, snap.Cycle.ID)
 	assert.Equal(t, september, snap.Cycle.Month)
 	assert.False(t, snap.Cycle.Closed())
-	assert.False(t, snap.Cycle.HasBoard())
 
 	require.Len(t, snap.Payables, 13)
 	for _, p := range snap.Payables {
 		assert.False(t, p.AmountKnown(), "%s should open with no amount", p.BillName)
 		assert.Equal(t, domain.StatusDue, p.Status, "%s should open due", p.BillName)
 	}
-	assert.Equal(t, "Unionbank Mastercard CC", snap.Payables[0].BillName, "payables come in board order")
+	assert.Equal(t, "Unionbank Mastercard CC", snap.Payables[0].BillName, "payables come in list order")
 	assert.Len(t, snap.SectionGroups(), 8)
-	assert.Equal(t, 13, snap.UnknownCount())
 }
 
 func TestOpenCycleSnapshotsTheChannelAndCard(t *testing.T) {
@@ -123,25 +121,11 @@ func TestMonthSnapshotRefusesAMonthNeverOpened(t *testing.T) {
 	assert.Contains(t, err.Error(), "September 2026")
 }
 
-func TestRecordBoardIsReadBack(t *testing.T) {
-	tr, _ := newTracker(t)
-	snap, _, err := tr.OpenCycle(kevin, september)
-	require.NoError(t, err)
-
-	require.NoError(t, tr.RecordBoard(snap.Cycle.ID, -100123, 77))
-
-	again, err := tr.Snapshot(snap.Cycle.ID)
-	require.NoError(t, err)
-	assert.True(t, again.Cycle.HasBoard())
-	assert.Equal(t, int64(-100123), again.Cycle.BoardChatID)
-	assert.Equal(t, 77, again.Cycle.BoardMessageID)
-}
-
 func TestAddBillMidCycleJoinsEveryOpenCycleButNotAClosedOne(t *testing.T) {
 	tr, db := newTracker(t)
 	aug, _, err := tr.OpenCycle(kevin, august)
 	require.NoError(t, err)
-	sep, _, err := tr.OpenCycle(kevin, september)
+	_, _, err = tr.OpenCycle(kevin, september)
 	require.NoError(t, err)
 	require.NoError(t, db.Exec("UPDATE cycles SET closed_at = CURRENT_TIMESTAMP WHERE id = ?",
 		aug.Cycle.ID).Error)
@@ -151,7 +135,7 @@ func TestAddBillMidCycleJoinsEveryOpenCycleButNotAClosedOne(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	open, err := tr.Snapshot(sep.Cycle.ID)
+	open, err := tr.MonthSnapshot(september)
 	require.NoError(t, err)
 	require.Len(t, open.Payables, 14)
 	netflix := open.Payables[13]
@@ -160,7 +144,7 @@ func TestAddBillMidCycleJoinsEveryOpenCycleButNotAClosedOne(t *testing.T) {
 	assert.False(t, netflix.AmountKnown())
 	assert.Equal(t, "BPI Visa CC", netflix.CardName)
 
-	closed, err := tr.Snapshot(aug.Cycle.ID)
+	closed, err := tr.MonthSnapshot(august)
 	require.NoError(t, err)
 	assert.Len(t, closed.Payables, 13, "a settled month is not reopened by a new bill")
 }
